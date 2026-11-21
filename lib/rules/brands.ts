@@ -1,0 +1,21 @@
+// Thương hiệu hay bị giả mạo. TODO(P3): bổ sung và kiểm chứng tên miền chính thức.
+export const BRANDS: { name: string; domains: string[] }[] = [
+  { name: "Vietcombank", domains: ["vietcombank.com.vn"] },
+  { name: "Techcombank", domains: ["techcombank.com", "techcombank.com.vn"] },
+  { name: "BIDV", domains: ["bidv.com.vn"] },
+  { name: "VietinBank", domains: ["vietinbank.vn"] },
+  { name: "MBBank", domains: ["mbbank.com.vn"] },
+  { name: "ACB", domains: ["acb.com.vn"] },
+  { name: "Agribank", domains: ["agribank.com.vn"] },
+  { name: "TPBank", domains: ["tpb.vn", "tpbank.com.vn"] },
+  { name: "MoMo", domains: ["momo.vn"] },
+  { name: "ZaloPay", domains: ["zalopay.vn"] },
+  { name: "VNPay", domains: ["vnpay.vn"] },
+  { name: "ViettelPay", domains: ["viettelpay.vn"] },
+  { name: "Shopee", domains: ["shopee.vn"] },
+  { name: "Lazada", domains: ["lazada.vn"] },
+  { name: "Tiki", domains: ["tiki.vn"] },
+  { name: "ViettelPost", domains: ["viettelpost.vn", "viettelpost.com.vn"] },
+  { name: "GiaoHangNhanh", domains: ["ghn.vn"] },
+  { name: "VNPost", domains: ["vnpost.vn"] },
+];
