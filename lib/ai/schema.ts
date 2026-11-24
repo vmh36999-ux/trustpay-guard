@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Type, type FunctionDeclaration } from "@google/genai";
 
 export const SCAM_TYPES = [
   "impersonate_bank", "impersonate_police", "impersonate_delivery",
@@ -32,30 +33,36 @@ export const AnalysisSchema = z.object({
 export type Analysis = z.infer<typeof AnalysisSchema>;
 export type RiskLevel = Analysis["risk_level"];
 
-const nullableStr = { type: ["string", "null"] };
-
-export const analysisJsonSchema = {
-  type: "object",
-  properties: {
-    risk_level: { type: "string", enum: ["safe", "suspicious", "dangerous"] },
-    confidence: { type: "number", minimum: 0, maximum: 1 },
-    scam_type: { type: "string", enum: [...SCAM_TYPES] },
-    headline: { type: "string" },
-    reasons: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 5 },
-    actions: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 5 },
-    evidence_used: { type: "array", items: { type: "string" }, maxItems: 10 },
-    extracted: {
-      type: "object",
-      properties: {
-        amount: nullableStr, sender: nullableStr, receiver: nullableStr,
-        account_hint: nullableStr, txn_time: nullableStr, txn_id: nullableStr,
+export const analysisJsonSchema: FunctionDeclaration = {
+  name: "report_analysis",
+  description: "Báo cáo kết quả phân tích rủi ro lừa đảo",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      risk_level: { type: Type.STRING, enum: ["safe", "suspicious", "dangerous"] },
+      confidence: { type: Type.NUMBER },
+      scam_type: { type: Type.STRING, enum: [...SCAM_TYPES] },
+      headline: { type: Type.STRING },
+      reasons: { type: Type.ARRAY, items: { type: Type.STRING } },
+      actions: { type: Type.ARRAY, items: { type: Type.STRING } },
+      evidence_used: { type: Type.ARRAY, items: { type: Type.STRING } },
+      extracted: {
+        type: Type.OBJECT,
+        properties: {
+          amount: { type: Type.STRING, nullable: true },
+          sender: { type: Type.STRING, nullable: true },
+          receiver: { type: Type.STRING, nullable: true },
+          account_hint: { type: Type.STRING, nullable: true },
+          txn_time: { type: Type.STRING, nullable: true },
+          txn_id: { type: Type.STRING, nullable: true },
+        },
       },
+      share_message: { type: Type.STRING },
+      limitations: { type: Type.STRING },
     },
-    share_message: { type: "string" },
-    limitations: { type: "string" },
+    required: [
+      "risk_level", "confidence", "scam_type", "headline", "reasons",
+      "actions", "evidence_used", "share_message", "limitations",
+    ],
   },
-  required: [
-    "risk_level", "confidence", "scam_type", "headline", "reasons",
-    "actions", "evidence_used", "share_message", "limitations",
-  ],
-} as const;
+};

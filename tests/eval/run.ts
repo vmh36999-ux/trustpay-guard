@@ -1,4 +1,4 @@
-/* Chạy: npm run eval  (cần .env.local có ANTHROPIC_API_KEY + ANTHROPIC_MODEL_MAIN)
+/* Chạy: npm run eval  (cần .env.local có GEMINI_API_KEY + GEMINI_MODEL_MAIN)
    TODO(P10): mở rộng dataset lên >= 30 mẫu (thêm link, bill) và in ma trận nhầm lẫn chi tiết. */
 import fs from "fs";
 import path from "path";
