@@ -24,17 +24,46 @@ export async function POST(req: Request) {
   const h = hashTarget(type, value);
   let reporters = 0;
   let lastReported: string | null = null;
-  if (isSupabaseConfigured()) {
-    const { data } = await supabaseAdmin()
-      .from("v_report_counts")
-      .select("reporters,last_reported")
-      .eq("target_type", type)
-      .eq("target_hash", h)
-      .maybeSingle();
-    reporters = Number(data?.reporters ?? 0);
-    lastReported = data?.last_reported ?? null;
-  }
 
+  if (isSupabaseConfigured()) {
+    try {
+      const { data, error } = await supabaseAdmin()
+        .from("v_report_counts")
+        .select("reporters,last_reported")
+        .eq("target_type", type)
+        .eq("target_hash", h)
+        .maybeSingle();
+
+      if (error) {
+        console.error("LOOKUP_REPORT_QUERY_FAILED", {
+          code: error.code,
+          message: error.message,
+        });
+
+        return NextResponse.json(
+          {
+            error: "Không thể tra cứu dữ liệu báo cáo cộng đồng. Vui lòng thử lại.",
+          },
+          { status: 503 }
+        );
+      }
+
+      reporters = Number(data?.reporters ?? 0);
+      lastReported = data?.last_reported ?? null;
+    } catch (error) {
+      console.error(
+        "LOOKUP_REPORT_QUERY_UNEXPECTED_ERROR",
+        error instanceof Error ? error.message : "Unknown error"
+      );
+
+      return NextResponse.json(
+        {
+          error: "Dịch vụ tra cứu hiện không khả dụng. Vui lòng thử lại.",
+        },
+        { status: 503 }
+      );
+    }
+  }
   const signals = [...reportSignals(reporters), ...(type === "url" ? await urlSignals(value) : [])];
   // Không gửi số đầy đủ lên AI, chỉ gửi dạng che.
   const { result, aiFailed } = await runPipeline({
