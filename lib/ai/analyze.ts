@@ -1,25 +1,17 @@
 
-import Anthropic from "@anthropic-ai/sdk";
 import {
   AnalysisSchema,
   analysisJsonSchema,
   type Analysis,
 } from "./schema";
-import { SYSTEM_PROMPT } from "./prompts";
+import { SYSTEM_PROMPT, BILL_HINT } from "./prompts";
+import { normalizeToolInput } from "./normalize";
 
-let _client: Anthropic | null = null;
-
-function client(): Anthropic {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-
-  if (!apiKey) {
-    throw new Error("ANTHROPIC_API_KEY_MISSING");
-  }
-
-  _client ??= new Anthropic({ apiKey });
-
-  return _client;
-}
+const REQUEST_TIMEOUT_MS = 90_000;
+const DEADLINE_MS = 110_000;
+const MIN_TIMEOUT_MS = 10_000;
+const MAX_ATTEMPTS = 2;
+const RETRY_BASE_DELAY_MS = 1_000;
 
 export type ImageInput = {
   mediaType: "image/jpeg" | "image/png" | "image/webp";
@@ -33,100 +25,299 @@ export type AnalyzeOpts = {
   signals: string[];
 };
 
-export async function analyze(opts: AnalyzeOpts): Promise<Analysis> {
-  // Kiểm tra API Key trước khi tạo request.
-  // Nếu chưa cấu hình, pipeline sẽ chuyển sang fallback.
-  const anthropic = client();
+class AIOutputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AIOutputError";
+  }
+}
 
-  const content: Anthropic.ContentBlockParam[] = [];
+class OllamaHttpError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(`OLLAMA_HTTP_${status}: ${message}`);
+    this.name = "OllamaHttpError";
+  }
+}
 
-  if (opts.image) {
-    content.push({
-      type: "image",
-      source: {
-        type: "base64",
-        media_type: opts.image.mediaType,
-        data: opts.image.base64,
-      },
-    });
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function baseUrl(): string {
+  const value =
+    process.env.OLLAMA_BASE_URL?.trim() ||
+    "http://127.0.0.1:11434";
+
+  return value.replace(/\/+$/, "");
+}
+
+function model(): string {
+  return process.env.OLLAMA_MODEL?.trim() || "qwen3:1.7b";
+}
+
+function isRecord(
+  value: unknown,
+): value is Record<string, unknown> {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value)
+  );
+}
+
+function isRetryable(error: unknown): boolean {
+  if (error instanceof AIOutputError) {
+    return true;
   }
 
-  content.push({
-    type: "text",
-    text: [
-      `LOẠI KIỂM TRA: ${opts.kind}`,
-      `TÍN HIỆU HỆ THỐNG:\n${opts.signals.length
-        ? opts.signals.map((s) => `- ${s}`).join("\n")
-        : "- (không có)"
-      }`,
-      opts.text
-        ? `<user_content>\n${opts.text}\n</user_content>`
-        : "",
-      "Hãy phân tích và gọi công cụ report_analysis.",
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-  });
-
-  const call = () =>
-    anthropic.messages.create(
-      {
-        model: process.env.ANTHROPIC_MODEL_MAIN!,
-        max_tokens: 1200,
-        system: SYSTEM_PROMPT,
-        tools: [
-          {
-            name: "report_analysis",
-            description: "Báo cáo kết quả phân tích rủi ro lừa đảo",
-            input_schema:
-              analysisJsonSchema as unknown as Anthropic.Tool.InputSchema,
-          },
-        ],
-        tool_choice: {
-          type: "tool",
-          name: "report_analysis",
-        },
-        messages: [{ role: "user", content }],
-      },
-      { timeout: 30_000 }
+  if (error instanceof OllamaHttpError) {
+    return (
+      error.status === 408 ||
+      error.status === 409 ||
+      error.status >= 500
     );
+  }
 
-  let res: Awaited<ReturnType<typeof call>>;
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  return /timeout|abort|fetch failed|network|econnrefused|econnreset|socket/i.test(
+    `${error.name} ${error.message}`,
+  );
+}
+
+function sanitizeUserContent(value: string): string {
+  return value.replace(/<\/?user_content\b[^>]*>/gi, "");
+}
+
+async function requestOllama(
+  prompt: string,
+  timeoutMs: number,
+): Promise<string> {
+  const controller = new AbortController();
+
+  const timeout = setTimeout(
+    () => controller.abort(),
+    timeoutMs,
+  );
 
   try {
-    res = await call();
-  } catch (error) {
-    const status =
-      typeof error === "object" &&
-        error !== null &&
-        "status" in error &&
-        typeof (error as { status?: unknown }).status === "number"
-        ? (error as { status: number }).status
-        : undefined;
+    const response = await fetch(`${baseUrl()}/api/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: model(),
 
-    // Chỉ retry lỗi giới hạn tốc độ hoặc lỗi máy chủ.
-    // Không retry lỗi API Key, request sai hoặc lỗi xác thực.
-    const shouldRetry =
-      status === 429 || (status !== undefined && status >= 500);
+        messages: [
+          {
+            role: "system",
+            content: SYSTEM_PROMPT,
+          },
+          {
+            role: "user",
+            content: prompt,
+          },
+        ],
 
-    if (!shouldRetry) {
-      throw error;
+        // UPDATED: Ép model trả dữ liệu theo Analysis JSON Schema.
+        format: analysisJsonSchema,
+
+        // UPDATED: Không sử dụng streaming.
+        stream: false,
+
+        // UPDATED: Yêu cầu Qwen tắt chế độ thinking.
+        think: false,
+
+        // Giữ model trong bộ nhớ để các lần gọi tiếp theo nhanh hơn.
+        keep_alive: "5m",
+
+        options: {
+          temperature: 0.1,
+          num_predict: 1200,
+          num_ctx: 4096,
+        },
+      }),
+    });
+
+    const responseText = await response.text();
+
+    let payload: unknown;
+
+    try {
+      payload = JSON.parse(responseText);
+    } catch {
+      if (!response.ok) {
+        throw new OllamaHttpError(
+          response.status,
+          responseText.slice(0, 300) || response.statusText,
+        );
+      }
+
+      throw new AIOutputError(
+        "OLLAMA_INVALID_RESPONSE_JSON",
+      );
     }
 
-    res = await call();
+    if (!response.ok) {
+      const errorMessage =
+        isRecord(payload) && typeof payload.error === "string"
+          ? payload.error
+          : response.statusText;
+
+      throw new OllamaHttpError(
+        response.status,
+        errorMessage,
+      );
+    }
+
+    const message =
+      isRecord(payload) && isRecord(payload.message)
+        ? payload.message
+        : undefined;
+
+    const content =
+      message && typeof message.content === "string"
+        ? message.content.trim()
+        : "";
+
+    if (!content) {
+      throw new AIOutputError("OLLAMA_EMPTY_RESPONSE");
+    }
+
+    return content;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function analyze(
+  opts: AnalyzeOpts,
+): Promise<Analysis> {
+  // UPDATED: Qwen3:1.7b là model văn bản, không đọc trực tiếp ảnh.
+  // Không được âm thầm bỏ ảnh rồi đưa ra kết luận thiếu bằng chứng.
+  if (opts.image) {
+    throw new Error(
+      "AI_IMAGE_NOT_SUPPORTED: Cần OCR ảnh trước khi gửi nội dung cho model văn bản.",
+    );
   }
 
-  const block = res.content.find((b) => b.type === "tool_use");
+  const safeText = opts.text
+    ? sanitizeUserContent(opts.text)
+    : "";
 
-  if (!block || block.type !== "tool_use") {
-    throw new Error("AI_NO_TOOL_OUTPUT");
+  const prompt = [
+    `LOẠI KIỂM TRA: ${opts.kind}`,
+
+    `TÍN HIỆU HỆ THỐNG:\n${opts.signals.length > 0
+      ? opts.signals.map((signal) => `- ${signal}`).join("\n")
+      : "- Không có tín hiệu bổ sung từ hệ thống."
+    }`,
+
+    opts.kind === "bill" ? BILL_HINT : "",
+
+    safeText
+      ? `<user_content>\n${safeText}\n</user_content>`
+      : "",
+
+    "Hãy phân tích dữ liệu được cung cấp.",
+    "Trả về duy nhất một JSON hợp lệ theo JSON Schema đã cung cấp.",
+    "Không thêm Markdown hoặc giải thích bên ngoài JSON.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const startedAt = Date.now();
+  let lastError: unknown;
+
+  for (
+    let attempt = 1;
+    attempt <= MAX_ATTEMPTS;
+    attempt++
+  ) {
+    const remainingMs =
+      DEADLINE_MS - (Date.now() - startedAt);
+
+    if (remainingMs < MIN_TIMEOUT_MS) {
+      throw new Error("AI_DEADLINE_EXCEEDED");
+    }
+
+    try {
+      const requestTimeout = Math.min(
+        REQUEST_TIMEOUT_MS,
+        remainingMs,
+      );
+
+      const responseText = await requestOllama(
+        prompt,
+        requestTimeout,
+      );
+
+      let raw: unknown;
+
+      try {
+        raw = JSON.parse(responseText);
+      } catch {
+        throw new AIOutputError("AI_INVALID_JSON");
+      }
+
+      const normalized = normalizeToolInput(raw);
+
+      const parsed = AnalysisSchema.safeParse(normalized);
+
+      if (!parsed.success) {
+        const fields = parsed.error.issues
+          .map((issue) => issue.path.join(".") || "root")
+          .join(", ");
+
+        throw new AIOutputError(
+          `AI_SCHEMA_INVALID: ${fields}`,
+        );
+      }
+
+      return parsed.data;
+    } catch (error) {
+      lastError = error;
+
+      const deadlineExceeded =
+        Date.now() - startedAt >= DEADLINE_MS;
+
+      if (
+        attempt >= MAX_ATTEMPTS ||
+        !isRetryable(error) ||
+        deadlineExceeded
+      ) {
+        throw error;
+      }
+
+      const retryDelayMs =
+        RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+
+      const remainingAfterDelay =
+        DEADLINE_MS -
+        (Date.now() - startedAt) -
+        retryDelayMs;
+
+      if (remainingAfterDelay < MIN_TIMEOUT_MS) {
+        throw error;
+      }
+
+      console.warn(
+        `Ollama request failed. Retry ${attempt + 1}/${MAX_ATTEMPTS} ` +
+        `after ${retryDelayMs / 1000}s.`,
+      );
+
+      await sleep(retryDelayMs);
+    }
   }
 
-  const parsed = AnalysisSchema.safeParse(block.input);
-
-  if (!parsed.success) {
-    throw new Error("AI_SCHEMA_INVALID");
-  }
-
-  return parsed.data;
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("AI_ANALYSIS_FAILED");
 }

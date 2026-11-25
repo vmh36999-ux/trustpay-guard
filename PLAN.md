@@ -1,4 +1,4 @@
-# TrustPay Guard — Kế hoạch code từng giai đoạn
+﻿# TrustPay Guard — Kế hoạch code từng giai đoạn
 
 > Cách dùng: làm tuần tự P0 → P11. Mỗi giai đoạn có **mục tiêu, việc cần làm, file liên quan, cách kiểm tra, tiêu chí xong (DoD)**. Hoàn thành DoD mới sang giai đoạn sau, rồi `git commit` + tag.
 > Tìm nhanh việc còn lại trong code: `grep -rn "TODO(P" --include=*.ts --include=*.tsx --include=*.sql --include=*.md .`
@@ -25,7 +25,7 @@ Bộ khung đã **typecheck sạch, 9 unit test qua, `next build` thành công**
 **Việc cần làm**
 - [ ] Giải nén, `npm install`, `cp .env.example .env.local`, tạo repo GitHub, push.
 - [ ] Tạo project Supabase (chọn region gần VN, ví dụ Singapore); lấy URL, anon key, service role key.
-- [ ] Tạo khóa Anthropic API; kiểm tra tên model hiện hành rồi điền `ANTHROPIC_MODEL_MAIN`.
+- [x] Tạo khóa Google Gemini API; cấu hình `GEMINI_API_KEY` và `GEMINI_MODEL` trong `.env.local`.
 - [ ] Sinh `ACCOUNT_HASH_SALT`: `openssl rand -hex 32`.
 - [ ] Import repo vào Vercel, thêm toàn bộ biến môi trường, deploy.
 
@@ -162,8 +162,7 @@ Bộ khung đã **typecheck sạch, 9 unit test qua, `next build` thành công**
 - [ ] Rà RLS bằng cách thử truy cập bằng anon key; kiểm tra `SUPABASE_SERVICE_ROLE_KEY` không xuất hiện trong bundle client (`grep -r "service_role" .next/static`).
 - [ ] UX: chữ ≥ 18px, nút ≥ 56px, tương phản, nhãn cho trình đọc màn hình; kiểm tra `SpeakButton` trên iOS/Android.
 - [ ] Hiển thị chính sách riêng tư ngắn trên app.
-- [ ] Đặt ngưỡng chi tiêu/cảnh báo trên dashboard Anthropic.
-
+- [ ] Theo dõi quota và giới hạn sử dụng Gemini API; thiết lập cảnh báo chi phí nếu tài khoản hỗ trợ.
 **DoD:** checklist bảo mật ở `PLAN.md` mục "Checklist trước nộp" đạt. Tag `p9-done`.
 
 ---
@@ -232,3 +231,5 @@ Bộ khung đã **typecheck sạch, 9 unit test qua, `next build` thành công**
 - **Số liệu lừa đảo** trên slide phải tra nguồn công khai mới nhất, không dùng số nhớ.
 - Không dùng dữ liệu người thật trong mẫu demo; bill mẫu tự tạo.
 - AI chỉ hỗ trợ cảnh báo; luôn nói rõ giới hạn này trong app, slide và video.
+
+
