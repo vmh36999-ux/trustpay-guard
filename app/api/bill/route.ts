@@ -6,7 +6,7 @@ import { runPipeline } from "@/lib/pipeline";
 import { BILL_HINT } from "@/lib/ai/prompts";
 import type { Signal } from "@/lib/rules/text";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const Body = z.object({ imageBase64: z.string().min(100).max(7_000_000) });
 
