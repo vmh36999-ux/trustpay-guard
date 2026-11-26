@@ -1,29 +1,25 @@
 ﻿
+import {
+    EXTRACTED_FIELD_KEYS,
+} from "./schema";
+
 /**
- * Normalize AI Tool Output
+ * Chuẩn hóa đầu ra AI trước khi đưa vào AnalysisSchema.
  *
- * Chuẩn hóa dữ liệu phân tích từ Gemini trước khi đưa vào AnalysisSchema.
- *
- * Lưu ý:
  * - Chỉ sửa lỗi hình thức.
  * - Không thay đổi risk_level.
  * - Không thay đổi scam_type.
+ * - Không tự suy diễn dữ liệu giao dịch.
  */
 
-const EXTRACTED_KEYS = [
-    "amount",
-    "sender",
-    "receiver",
-    "account_hint",
-    "txn_time",
-    "txn_id",
-] as const;
+const EXTRACTED_KEYS = EXTRACTED_FIELD_KEYS;
+
+type ExtractedKey = (typeof EXTRACTED_KEYS)[number];
+
+const EXTRACTED_KEY_SET = new Set<string>(EXTRACTED_KEYS);
 
 /**
  * Cắt chuỗi nếu vượt quá giới hạn.
- *
- * Ví dụ:
- * cut("Hello World", 5) => "Hell…"
  */
 function cut(v: unknown, n: number): unknown {
     if (typeof v !== "string") return v;
@@ -36,33 +32,49 @@ function cut(v: unknown, n: number): unknown {
 }
 
 /**
- * Chuẩn hóa danh sách string:
- * - Loại bỏ phần tử không phải string.
- * - Loại bỏ chuỗi rỗng.
- * - Giới hạn số lượng phần tử.
- * - Cắt nội dung từng phần tử nếu quá dài.
+ * Chuẩn hóa danh sách string.
  */
 function list(
     v: unknown,
     maxItems: number,
-    maxLen: number
+    maxLen: number,
 ): unknown {
     if (!Array.isArray(v)) return v;
 
     return v
         .filter(
             (x): x is string =>
-                typeof x === "string" && x.trim().length > 0
+                typeof x === "string" &&
+                x.trim().length > 0,
         )
         .slice(0, maxItems)
         .map((s) => cut(s, maxLen) as string);
 }
 
 /**
- * Chuẩn hóa dữ liệu đầu vào của tool report_analysis.
+ * Chỉ giữ tên trường hợp lệ trong schema.
+ *
+ * - Loại bỏ giá trị không hợp lệ.
+ * - Loại bỏ phần tử trùng lặp.
+ */
+function normalizeFieldList(value: unknown): ExtractedKey[] {
+    if (!Array.isArray(value)) return [];
+
+    return [
+        ...new Set(
+            value.filter(
+                (item): item is ExtractedKey =>
+                    typeof item === "string" &&
+                    EXTRACTED_KEY_SET.has(item),
+            ),
+        ),
+    ];
+}
+
+/**
+ * Chuẩn hóa dữ liệu đầu vào của AI.
  */
 export function normalizeToolInput(input: unknown): unknown {
-    // Không tự sửa dữ liệu nếu đầu vào không phải object.
     if (
         !input ||
         typeof input !== "object" ||
@@ -71,7 +83,6 @@ export function normalizeToolInput(input: unknown): unknown {
         return input;
     }
 
-    // Tạo object mới, không sửa trực tiếp dữ liệu gốc.
     const o: Record<string, unknown> = {
         ...(input as Record<string, unknown>),
     };
@@ -86,15 +97,15 @@ export function normalizeToolInput(input: unknown): unknown {
     o.actions = list(o.actions, 5, 400);
     o.evidence_used = list(o.evidence_used, 10, 300);
 
-    // Confidence phải nằm trong khoảng 0 đến 1.
+    // Confidence nằm trong khoảng 0 đến 1.
     if (typeof o.confidence === "number") {
         o.confidence = Math.min(
             1,
-            Math.max(0, o.confidence)
+            Math.max(0, o.confidence),
         );
     }
 
-    // Chuẩn hóa dữ liệu trích xuất từ ảnh bill.
+    // Chuẩn hóa extracted.
     if (
         o.extracted &&
         typeof o.extracted === "object" &&
@@ -102,21 +113,61 @@ export function normalizeToolInput(input: unknown): unknown {
     ) {
         const e = o.extracted as Record<string, unknown>;
 
+        /**
+         * Luôn tạo đủ 7 trường dữ liệu.
+         *
+         * Dữ liệu cũ chưa có bank_name sẽ được bổ sung null.
+         */
         const filled = Object.fromEntries(
-            EXTRACTED_KEYS.map((key) => [
-                key,
-                typeof e[key] === "string" && e[key].trim()
-                    ? e[key]
-                    : null,
-            ])
+            EXTRACTED_KEYS.map((key) => {
+                const value = e[key];
+
+                return [
+                    key,
+                    typeof value === "string" && value.trim()
+                        ? cut(value, 160)
+                        : null,
+                ];
+            }),
+        ) as Record<ExtractedKey, string | null>;
+
+        // Chuẩn hóa hai danh sách trạng thái OCR.
+        const unreadableFields = normalizeFieldList(
+            e.unreadable_fields,
+        ).filter((key) => filled[key] === null);
+
+        const unreadableSet = new Set(unreadableFields);
+
+        const notDetectedFields = normalizeFieldList(
+            e.not_detected_fields,
+        ).filter(
+            (key) =>
+                filled[key] === null &&
+                !unreadableSet.has(key),
         );
 
-        // Không có thông tin nào được trích xuất:
-        // xóa extracted để giao diện không hiện khung rỗng.
-        if (Object.values(filled).every((x) => x === null)) {
+        // Kiểm tra có dữ liệu hoặc trạng thái OCR hay không.
+        const hasExtractedValue = Object.values(filled).some(
+            (value) => value !== null,
+        );
+
+        const hasOcrStatus =
+            unreadableFields.length > 0 ||
+            notDetectedFields.length > 0;
+
+        /**
+         * Chỉ xóa extracted khi:
+         * - Không có dữ liệu nào.
+         * - Không có trạng thái OCR nào.
+         */
+        if (!hasExtractedValue && !hasOcrStatus) {
             delete o.extracted;
         } else {
-            o.extracted = filled;
+            o.extracted = {
+                ...filled,
+                unreadable_fields: unreadableFields,
+                not_detected_fields: notDetectedFields,
+            };
         }
     } else {
         delete o.extracted;
@@ -124,4 +175,3 @@ export function normalizeToolInput(input: unknown): unknown {
 
     return o;
 }
-

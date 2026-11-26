@@ -103,9 +103,12 @@ describe("normalizeToolInput", () => {
             amount: "500000",
             sender: "Nguyen Van A",
             receiver: null,
+            bank_name: null,
             account_hint: null,
             txn_time: null,
             txn_id: null,
+            unreadable_fields: [],
+            not_detected_fields: [],
         });
     });
 
