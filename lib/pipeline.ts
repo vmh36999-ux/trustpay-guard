@@ -9,31 +9,47 @@ import type { Analysis } from "@/lib/ai/schema";
 import type { Signal } from "@/lib/rules/text";
 import { withTimeout } from "@/lib/async";
 
-// UPDATED: Giới hạn văn bản OCR để tránh vượt context của model local.
 const OCR_MAX_CHARS = 6000;
+
+type PipelineFinalization = {
+  result: Analysis;
+  signals?: Signal[];
+};
 
 export async function runPipeline(p: {
   kind: "text" | "url" | "bill" | "account";
-  text?: string; // Nội dung đã được che dữ liệu nhạy cảm
+  text?: string;
   image?: ImageInput;
   signals: Signal[];
   userId?: string | null;
+
+  /**
+   * Cho phép từng API hoàn thiện kết quả sau AI/fallback
+   * nhưng trước khi lưu thống kê.
+   *
+   * API bill sử dụng để áp dụng bill rules.
+   * Các API khác không cần truyền thuộc tính này.
+   */
+  finalizeResult?: (
+    result: Analysis,
+  ) => PipelineFinalization;
 }): Promise<{ result: Analysis; aiFailed: boolean }> {
   let result: Analysis;
   let aiFailed = false;
 
-  // UPDATED: Phân biệt lỗi OCR và lỗi AI trong log.
-  let failureStage: "OCR" | "AI" = p.image ? "OCR" : "AI";
+  let signalsForPersistence: Signal[] = p.signals;
+
+  let failureStage: "OCR" | "AI" = p.image
+    ? "OCR"
+    : "AI";
 
   try {
     const textParts: string[] = [];
 
-    // UPDATED: Che dữ liệu đầu vào thêm một lần trước khi gửi AI.
     if (p.text?.trim()) {
       textParts.push(maskSensitive(p.text.trim()));
     }
 
-    // UPDATED: OCR ảnh trước khi đưa nội dung cho Qwen.
     if (p.image) {
       const extractedText = await extractTextFromImage(
         p.image.base64,
@@ -47,8 +63,6 @@ export async function runPipeline(p: {
         throw new Error("OCR_NO_TEXT_DETECTED");
       }
 
-      // UPDATED: Nói rõ cho Qwen biết đây là dữ liệu OCR,
-      // có thể sai ký tự và không phải bằng chứng xác minh giao dịch.
       textParts.push(
         [
           "VĂN BẢN TRÍCH XUẤT TỪ ẢNH BẰNG OCR:",
@@ -69,36 +83,56 @@ export async function runPipeline(p: {
       throw new Error("AI_INPUT_EMPTY");
     }
 
-    // UPDATED: OCR đã xong, chuyển sang giai đoạn gọi AI.
     failureStage = "AI";
 
     result = await analyze({
       kind: p.kind,
       text: analysisText,
-      signals: p.signals.map((s) => s.text),
-      // Không truyền image vào Qwen text-only.
+      signals: p.signals.map((signal) => signal.text),
     });
 
     result = enforceFloor(result, p.signals);
-  } catch (e) {
+  } catch (error) {
     const message =
-      e instanceof Error ? e.message : "Unknown error";
+      error instanceof Error
+        ? error.message
+        : "Unknown error";
 
     console.error(`${failureStage}_FAILED`, message);
 
-    // Giữ cơ chế fallback hiện tại khi OCR hoặc AI lỗi.
     result = fallbackFromRules(p.signals);
     aiFailed = true;
   }
 
-  // Lưu thống kê không được làm chậm phản hồi của người dùng.
-  // Chờ tối đa 1,5 giây; nếu DB lỗi hoặc chậm thì bỏ qua.
+  /**
+   * Hoàn thiện kết quả sau cả AI thành công và fallback.
+   *
+   * Quan trọng: bước này diễn ra TRƯỚC saveScan().
+   */
+  if (p.finalizeResult) {
+    const finalized = p.finalizeResult(result);
+
+    result = finalized.result;
+
+    signalsForPersistence = [
+      ...p.signals,
+      ...(finalized.signals ?? []),
+    ];
+  }
+
+  // Lưu kết quả cuối cùng, sau khi đã áp dụng business rules.
   try {
     const saved = await withTimeout(
       saveScan({
         kind: p.kind,
         result,
-        signals: p.signals.map((s) => s.text),
+        signals: [
+          ...new Set(
+            signalsForPersistence.map(
+              (signal) => signal.text,
+            ),
+          ),
+        ],
         userId: p.userId,
       }).then(() => true),
       1500,
@@ -106,14 +140,21 @@ export async function runPipeline(p: {
     );
 
     if (!saved) {
-      console.warn("[SCAN_SAVE_TIMEOUT] Database save exceeded 1500ms");
+      console.warn(
+        "[SCAN_SAVE_TIMEOUT] Database save exceeded 1500ms",
+      );
     }
   } catch (error) {
     console.error(
       "[SCAN_SAVE_FAILED]",
-      error instanceof Error ? error.message : "Unknown error",
+      error instanceof Error
+        ? error.message
+        : "Unknown error",
     );
   }
 
-  return { result, aiFailed };
+  return {
+    result,
+    aiFailed,
+  };
 }

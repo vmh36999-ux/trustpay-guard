@@ -1,4 +1,5 @@
-﻿/**
+﻿
+/**
  * @vitest-environment jsdom
  */
 
@@ -11,6 +12,7 @@ import {
   it,
   vi,
 } from "vitest";
+
 import {
   cleanup,
   fireEvent,
@@ -231,6 +233,77 @@ describe("ResultCard", () => {
       await screen.findByText(
         "Không thể tạo link lúc này.",
       ),
+    ).toBeTruthy();
+  });
+
+  it("hiển thị thông tin bill và trạng thái từng trường khi bật billMode", () => {
+    const billAnalysis = {
+      ...mockAnalysis,
+      extracted: {
+        amount: "1.000.000 VND",
+        sender: "Nguyen Van A",
+        receiver: "Nguyen Van B",
+        bank_name: null,
+        account_hint: "****1234",
+        txn_time: "26/11/2026 16:00",
+        txn_id: null,
+        unreadable_fields: ["txn_id"],
+        not_detected_fields: ["bank_name"],
+      },
+    } as unknown as Analysis;
+
+    render(
+      <ResultCard
+        r={billAnalysis}
+        billMode
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Thông tin trích xuất từ bill",
+      }),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText("Số tiền giao dịch"),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText("1.000.000 VND"),
+    ).toBeTruthy();
+
+    // Mỗi trạng thái xuất hiện hai lần:
+    // Một lần ở nội dung trường và một lần ở nhãn trạng thái.
+    expect(
+      screen.getAllByText("Có dấu vết nhưng không đọc rõ"),
+    ).toHaveLength(2);
+
+    expect(
+      screen.getAllByText("Không tìm thấy trong văn bản OCR"),
+    ).toHaveLength(2);
+
+    expect(
+      screen.getByText(/không chứng minh/),
+    ).toBeTruthy();
+  });
+
+  it("hiển thị hướng dẫn khi bill không có dữ liệu extracted", () => {
+    render(
+      <ResultCard
+        r={mockAnalysis}
+        billMode
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "Chưa trích xuất được thông tin giao dịch",
+      ),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText(/Ảnh có thể bị mờ/),
     ).toBeTruthy();
   });
 });

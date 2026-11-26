@@ -1,11 +1,12 @@
 
-import { createWorker } from "tesseract.js";
+import { createWorker, PSM } from "tesseract.js";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-// UPDATED: Nhận diện cả tiếng Việt và tiếng Anh.
+// Nhận diện cả tiếng Việt và tiếng Anh.
 const OCR_LANGUAGES = ["vie", "eng"];
-// UPDATED: Đường dẫn tuyệt đối đến Node Worker của Tesseract.js.
+
+// Đường dẫn tuyệt đối đến Node Worker của Tesseract.js.
 const OCR_WORKER_PATH = resolve(
     process.cwd(),
     "node_modules",
@@ -15,17 +16,30 @@ const OCR_WORKER_PATH = resolve(
     "node",
     "index.js",
 );
-// UPDATED: Chia sẻ một worker giữa các request.
+
+// Cấu hình OCR thông thường: một khối văn bản.
+const OCR_DEFAULT_PARAMETERS = {
+    tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+    tessedit_char_whitelist: "",
+    preserve_interword_spaces: "0",
+};
+
+// Cấu hình OCR bổ sung: tìm các vùng chữ rải rác trên ảnh.
+const OCR_SPARSE_PARAMETERS = {
+    tessedit_pageseg_mode: PSM.SPARSE_TEXT,
+    tessedit_char_whitelist: "",
+    preserve_interword_spaces: "1",
+};
+
 type OcrWorker = Awaited<ReturnType<typeof createWorker>>;
 
 let workerPromise: Promise<OcrWorker> | null = null;
 
-// UPDATED: Xếp hàng tác vụ OCR để tránh xử lý nhiều ảnh đồng thời.
+// Xếp hàng tác vụ OCR để tránh thay đổi cấu hình worker đồng thời.
 let workerQueue: Promise<void> = Promise.resolve();
 
 function getWorker(): Promise<OcrWorker> {
     if (!workerPromise) {
-        // UPDATED: Kiểm tra worker trước khi khởi tạo.
         if (!existsSync(OCR_WORKER_PATH)) {
             throw new Error(
                 `OCR_WORKER_NOT_FOUND: ${OCR_WORKER_PATH}`,
@@ -33,7 +47,6 @@ function getWorker(): Promise<OcrWorker> {
         }
 
         workerPromise = createWorker(OCR_LANGUAGES, 1, {
-            // UPDATED: Chỉ định đúng Node Worker trong node_modules.
             workerPath: OCR_WORKER_PATH,
             cacheMethod: "write",
         }).catch((error: unknown) => {
@@ -45,20 +58,102 @@ function getWorker(): Promise<OcrWorker> {
     return workerPromise;
 }
 
+/**
+ * Kiểm tra văn bản OCR có dấu hiệu là biên nhận chuyển khoản.
+ *
+ * Chuẩn hóa dấu tiếng Việt để hỗ trợ cả văn bản có dấu và không dấu.
+ */
+function isLikelyTransferReceipt(text: string): boolean {
+    const normalized = text
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase();
+
+    const receiptSignals = [
+        "BIEN NHAN",
+        "CHUYEN TIEN",
+        "SO TIEN",
+        "TRANSFER RECEIPT",
+        "PAYMENT RECEIPT",
+    ];
+
+    return receiptSignals.some((signal) =>
+        normalized.includes(signal),
+    );
+}
+
+/**
+ * Làm sạch văn bản OCR nhưng vẫn giữ cấu trúc dòng.
+ */
+function normalizeOcrText(rawText: string): string {
+    return rawText
+        .replace(/\r\n/g, "\n")
+        .replace(/[ \t]+/g, " ")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+}
+
+/**
+ * Chạy OCR toàn ảnh.
+ *
+ * Với biên nhận chuyển khoản, chạy thêm một lượt PSM 11
+ * để thử nhận diện các vùng chữ mà lượt đầu có thể bỏ sót.
+ */
 async function recognizeImage(
     imageBuffer: Buffer,
 ): Promise<string> {
     const job = workerQueue.then(async () => {
         const worker = await getWorker();
 
-        const {
-            data: { text },
-        } = await worker.recognize(imageBuffer);
+        // Luôn bắt đầu với cấu hình OCR thông thường.
+        await worker.setParameters(OCR_DEFAULT_PARAMETERS);
 
-        return text;
+        const primaryResult = await worker.recognize(imageBuffer);
+        const primaryText = primaryResult.data.text;
+
+        // Không phải biên nhận thì giữ nguyên một lượt OCR.
+        if (!isLikelyTransferReceipt(primaryText)) {
+            return primaryText;
+        }
+
+        let supplementalText = "";
+
+        try {
+            // Chạy lượt nhận diện bổ sung với PSM 11.
+            await worker.setParameters(OCR_SPARSE_PARAMETERS);
+
+            const supplementalResult =
+                await worker.recognize(imageBuffer);
+
+            supplementalText = supplementalResult.data.text.trim();
+        } catch (error) {
+            // Không làm mất kết quả OCR chính nếu lượt bổ sung thất bại.
+            const message =
+                error instanceof Error
+                    ? error.message
+                    : "Unknown supplemental OCR error";
+
+            console.warn(
+                `[OCR] Supplemental recognition failed: ${message}`,
+            );
+        } finally {
+            // Khôi phục cấu hình để không ảnh hưởng ảnh tiếp theo.
+            await worker.setParameters(OCR_DEFAULT_PARAMETERS);
+        }
+
+        if (!supplementalText) {
+            return primaryText;
+        }
+
+        return [
+            primaryText,
+            "",
+            "===== OCR SUPPLEMENTAL (PSM 11 - SPARSE TEXT) =====",
+            supplementalText,
+        ].join("\n");
     });
 
-    // Dù một job thất bại, job tiếp theo vẫn được chạy.
+    // Một job thất bại không chặn các job tiếp theo.
     workerQueue = job.then(
         () => undefined,
         () => undefined,
@@ -89,12 +184,7 @@ export async function extractTextFromImage(
 
     const rawText = await recognizeImage(imageBuffer);
 
-    // UPDATED: Chuẩn hóa khoảng trắng nhưng giữ cấu trúc dòng.
-    const text = rawText
-        .replace(/\r\n/g, "\n")
-        .replace(/[ \t]+/g, " ")
-        .replace(/\n{3,}/g, "\n\n")
-        .trim();
+    const text = normalizeOcrText(rawText);
 
     if (!text) {
         throw new Error("OCR_NO_TEXT_DETECTED");

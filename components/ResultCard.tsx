@@ -8,6 +8,8 @@ import type { Analysis } from "@/lib/ai/schema";
 
 import RiskBadge from "./RiskBadge";
 import SpeakButton from "./SpeakButton";
+import BillExtractedDetails from "./BillExtractedDetails";
+
 
 /**
  * Sao chép văn bản.
@@ -50,9 +52,11 @@ type FamilyResponse = {
 export default function ResultCard({
   r,
   aiFailed,
+  billMode = false,
 }: {
   r: Analysis;
   aiFailed?: boolean;
+  billMode?: boolean;
 }) {
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -169,8 +173,9 @@ export default function ResultCard({
     <section className="space-y-4" aria-live="polite">
       {aiFailed && (
         <p className="rounded-xl bg-warn-bg p-3 text-warn">
-          AI tạm thời bận. Đây là kết quả sơ bộ từ các quy tắc
-          kiểm tra của hệ thống.
+          {billMode
+            ? "OCR hoặc AI không thể hoàn tất phân tích. Đây là kết quả sơ bộ từ các quy tắc kiểm tra của hệ thống."
+            : "AI tạm thời bận. Đây là kết quả sơ bộ từ các quy tắc kiểm tra của hệ thống."}
         </p>
       )}
 
@@ -223,26 +228,9 @@ export default function ResultCard({
       )}
 
       {/* Dữ liệu trích xuất từ ảnh */}
-      {r.extracted && (
-        <details className="card">
-          <summary className="cursor-pointer font-semibold">
-            Thông tin AI đọc được từ ảnh
-          </summary>
-
-          <dl className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-            {Object.entries(r.extracted).map(([key, value]) => (
-              <div
-                key={key}
-                className="flex flex-col rounded-lg bg-slate-50 p-2"
-              >
-                <dt className="text-slate-500">{key}</dt>
-                <dd className="break-words font-medium">
-                  {value ?? "Không đọc được"}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </details>
+      {/* Thông tin và trạng thái OCR dành riêng cho bill */}
+      {billMode && (
+        <BillExtractedDetails extracted={r.extracted} />
       )}
 
       {/* Tin nhắn chia sẻ */}

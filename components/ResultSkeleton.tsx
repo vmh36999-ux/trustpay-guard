@@ -1,4 +1,3 @@
-
 type ResultSkeletonProps = {
     message: string;
     onCancel?: () => void;

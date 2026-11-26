@@ -2,8 +2,10 @@
 import {
   AnalysisSchema,
   analysisJsonSchema,
+  billAnalysisJsonSchema,
   type Analysis,
 } from "./schema";
+
 import { SYSTEM_PROMPT, BILL_HINT } from "./prompts";
 import { normalizeToolInput } from "./normalize";
 
@@ -94,9 +96,16 @@ function sanitizeUserContent(value: string): string {
   return value.replace(/<\/?user_content\b[^>]*>/gi, "");
 }
 
+/**
+ * Gửi request đến Ollama.
+ *
+ * - Text, URL, account: sử dụng schema chung.
+ * - Bill: sử dụng schema riêng, bắt buộc extracted.
+ */
 async function requestOllama(
   prompt: string,
   timeoutMs: number,
+  kind: AnalyzeOpts["kind"],
 ): Promise<string> {
   const controller = new AbortController();
 
@@ -112,6 +121,7 @@ async function requestOllama(
         "Content-Type": "application/json",
       },
       signal: controller.signal,
+
       body: JSON.stringify({
         model: model(),
 
@@ -126,16 +136,19 @@ async function requestOllama(
           },
         ],
 
-        // UPDATED: Ép model trả dữ liệu theo Analysis JSON Schema.
-        format: analysisJsonSchema,
+        // Chọn JSON Schema theo loại phân tích.
+        format:
+          kind === "bill"
+            ? billAnalysisJsonSchema
+            : analysisJsonSchema,
 
-        // UPDATED: Không sử dụng streaming.
+        // Không sử dụng streaming.
         stream: false,
 
-        // UPDATED: Yêu cầu Qwen tắt chế độ thinking.
+        // Yêu cầu Qwen tắt chế độ thinking.
         think: false,
 
-        // Giữ model trong bộ nhớ để các lần gọi tiếp theo nhanh hơn.
+        // Giữ model trong bộ nhớ để request tiếp theo nhanh hơn.
         keep_alive: "5m",
 
         options: {
@@ -200,8 +213,8 @@ async function requestOllama(
 export async function analyze(
   opts: AnalyzeOpts,
 ): Promise<Analysis> {
-  // UPDATED: Qwen3:1.7b là model văn bản, không đọc trực tiếp ảnh.
-  // Không được âm thầm bỏ ảnh rồi đưa ra kết luận thiếu bằng chứng.
+  // Qwen3:1.7b là model văn bản, không đọc trực tiếp ảnh.
+  // Ảnh phải được OCR trước khi gửi nội dung cho model.
   if (opts.image) {
     throw new Error(
       "AI_IMAGE_NOT_SUPPORTED: Cần OCR ảnh trước khi gửi nội dung cho model văn bản.",
@@ -215,9 +228,10 @@ export async function analyze(
   const prompt = [
     `LOẠI KIỂM TRA: ${opts.kind}`,
 
-    `TÍN HIỆU HỆ THỐNG:\n${opts.signals.length > 0
-      ? opts.signals.map((signal) => `- ${signal}`).join("\n")
-      : "- Không có tín hiệu bổ sung từ hệ thống."
+    `TÍN HIỆU HỆ THỐNG:\n${
+      opts.signals.length > 0
+        ? opts.signals.map((signal) => `- ${signal}`).join("\n")
+        : "- Không có tín hiệu bổ sung từ hệ thống."
     }`,
 
     opts.kind === "bill" ? BILL_HINT : "",
@@ -257,6 +271,7 @@ export async function analyze(
       const responseText = await requestOllama(
         prompt,
         requestTimeout,
+        opts.kind,
       );
 
       let raw: unknown;
@@ -268,6 +283,20 @@ export async function analyze(
       }
 
       const normalized = normalizeToolInput(raw);
+
+      // Bill bắt buộc phải có object extracted sau Normalize.
+      // Không chấp nhận model âm thầm bỏ qua dữ liệu giao dịch.
+      if (
+        opts.kind === "bill" &&
+        (
+          !isRecord(normalized) ||
+          !isRecord(normalized.extracted)
+        )
+      ) {
+        throw new AIOutputError(
+          "AI_BILL_EXTRACTED_MISSING",
+        );
+      }
 
       const parsed = AnalysisSchema.safeParse(normalized);
 
