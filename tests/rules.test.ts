@@ -109,6 +109,43 @@ describe("textSignals", () => {
       signals.some((s) => s.level === "dangerous"),
     ).toBe(false);
   });
+
+  // UPDATED: Kiểm tra yêu cầu chuyển tiền để nhận thưởng.
+  it("phát hiện yêu cầu chuyển tiền để nhận thưởng", () => {
+    const signals = textSignals(
+      "Bạn đã trúng thưởng 50 triệu đồng. Chuyển 500000 VND để nhận thưởng.",
+    );
+
+    expect(
+      signals.some(
+        (signal) =>
+          signal.level === "dangerous" &&
+          signal.scamType === "lottery_prize",
+      ),
+    ).toBe(true);
+  });
+
+  // UPDATED: Không nâng mức nguy hiểm chỉ vì nhắc đến trúng thưởng.
+  it("không nâng thành dangerous khi chỉ thông báo trúng thưởng", () => {
+    const signals = textSignals(
+      "Bạn đã trúng thưởng 50 triệu đồng. Liên hệ tổng đài để nhận thông tin.",
+    );
+
+    expect(
+      signals.some((signal) => signal.level === "dangerous"),
+    ).toBe(false);
+  });
+
+  // UPDATED: Tránh cảnh báo nhầm khi người dùng đang cảnh báo người khác.
+  it("không nâng thành dangerous khi câu cảnh báo yêu cầu không chuyển tiền", () => {
+    const signals = textSignals(
+      "Cảnh báo: không chuyển tiền để nhận thưởng vì đây có thể là lừa đảo.",
+    );
+
+    expect(
+      signals.some((signal) => signal.level === "dangerous"),
+    ).toBe(false);
+  });
 });
 
 describe("urlStaticSignals", () => {
