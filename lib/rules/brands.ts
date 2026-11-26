@@ -1,21 +1,93 @@
-// Thương hiệu hay bị giả mạo. TODO(P3): bổ sung và kiểm chứng tên miền chính thức.
-export const BRANDS: { name: string; domains: string[] }[] = [
-  { name: "Vietcombank", domains: ["vietcombank.com.vn"] },
-  { name: "Techcombank", domains: ["techcombank.com", "techcombank.com.vn"] },
-  { name: "BIDV", domains: ["bidv.com.vn"] },
-  { name: "VietinBank", domains: ["vietinbank.vn"] },
-  { name: "MBBank", domains: ["mbbank.com.vn"] },
-  { name: "ACB", domains: ["acb.com.vn"] },
-  { name: "Agribank", domains: ["agribank.com.vn"] },
-  { name: "TPBank", domains: ["tpb.vn", "tpbank.com.vn"] },
-  { name: "MoMo", domains: ["momo.vn"] },
-  { name: "ZaloPay", domains: ["zalopay.vn"] },
-  { name: "VNPay", domains: ["vnpay.vn"] },
-  { name: "ViettelPay", domains: ["viettelpay.vn"] },
-  { name: "Shopee", domains: ["shopee.vn"] },
-  { name: "Lazada", domains: ["lazada.vn"] },
-  { name: "Tiki", domains: ["tiki.vn"] },
-  { name: "ViettelPost", domains: ["viettelpost.vn", "viettelpost.com.vn"] },
-  { name: "GiaoHangNhanh", domains: ["ghn.vn"] },
-  { name: "VNPost", domains: ["vnpost.vn"] },
+
+export type BrandRule = {
+  name: string;
+  domains: string[];
+  aliases?: string[];
+};
+
+// Domains được đối chiếu với website chính thức hoặc nguồn xác nhận
+// của tổ chức. Cập nhật kiểm chứng: 26/11/2026.
+export const BRANDS: BrandRule[] = [
+  {
+    name: "Vietcombank",
+    domains: ["vietcombank.com.vn"],
+    aliases: ["VCB"],
+  },
+  {
+    name: "Techcombank",
+    domains: ["techcombank.com"],
+    aliases: ["TCB"],
+  },
+  {
+    name: "BIDV",
+    domains: ["bidv.com.vn"],
+  },
+  {
+    name: "VietinBank",
+    domains: ["vietinbank.vn"],
+  },
+  {
+    name: "MBBank",
+    domains: ["mbbank.com.vn"],
+    aliases: ["MB"],
+  },
+  {
+    name: "ACB",
+    domains: ["acb.com.vn"],
+  },
+  {
+    name: "Agribank",
+    domains: ["agribank.com.vn"],
+  },
+  {
+    name: "TPBank",
+    domains: ["tpb.vn"],
+    aliases: ["TPB"],
+  },
+  {
+    name: "MoMo",
+    domains: ["momo.vn"],
+  },
+  {
+    name: "ZaloPay",
+    domains: ["zalopay.vn"],
+  },
+  {
+    name: "VNPAY",
+    domains: ["vnpay.vn"],
+  },
+  {
+    name: "Viettel Money",
+    domains: [
+      "viettelmoney.vn",
+      "viettelpay.vn", // Domain cũ, hiện redirect về Viettel Money.
+    ],
+    aliases: ["ViettelPay"],
+  },
+  {
+    name: "Shopee",
+    domains: ["shopee.vn"],
+  },
+  {
+    name: "Lazada",
+    domains: ["lazada.vn"],
+  },
+  {
+    name: "Tiki",
+    domains: ["tiki.vn"],
+  },
+  {
+    name: "ViettelPost",
+    domains: ["viettelpost.vn"],
+  },
+  {
+    name: "GHN",
+    domains: ["ghn.vn"],
+    aliases: ["GiaoHangNhanh", "Giao Hàng Nhanh"],
+  },
+  {
+    name: "Vietnam Post",
+    domains: ["vnpost.vn"],
+    aliases: ["VNPost", "Bưu điện Việt Nam"],
+  },
 ];
