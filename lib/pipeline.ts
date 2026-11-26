@@ -7,6 +7,7 @@ import { fallbackFromRules } from "@/lib/ai/fallback";
 import { saveScan } from "@/lib/scans";
 import type { Analysis } from "@/lib/ai/schema";
 import type { Signal } from "@/lib/rules/text";
+import { withTimeout } from "@/lib/async";
 
 // UPDATED: Giới hạn văn bản OCR để tránh vượt context của model local.
 const OCR_MAX_CHARS = 6000;
@@ -90,12 +91,29 @@ export async function runPipeline(p: {
     aiFailed = true;
   }
 
-  await saveScan({
-    kind: p.kind,
-    result,
-    signals: p.signals.map((s) => s.text),
-    userId: p.userId,
-  });
+  // Lưu thống kê không được làm chậm phản hồi của người dùng.
+  // Chờ tối đa 1,5 giây; nếu DB lỗi hoặc chậm thì bỏ qua.
+  try {
+    const saved = await withTimeout(
+      saveScan({
+        kind: p.kind,
+        result,
+        signals: p.signals.map((s) => s.text),
+        userId: p.userId,
+      }).then(() => true),
+      1500,
+      false,
+    );
+
+    if (!saved) {
+      console.warn("[SCAN_SAVE_TIMEOUT] Database save exceeded 1500ms");
+    }
+  } catch (error) {
+    console.error(
+      "[SCAN_SAVE_FAILED]",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+  }
 
   return { result, aiFailed };
 }

@@ -1,9 +1,25 @@
 {
-  "note": "Mẫu tự tạo để demo. Không chứa dữ liệu người thật.",
+  "note": "Mẫu tự tạo phục vụ demo, không chứa dữ liệu người thật.",
   "messages": [
-    { "label": "Giả ngân hàng", "text": "[NGÂN HÀNG] Tài khoản của quý khách sẽ bị khóa trong 2 giờ do chưa cập nhật sinh trắc học. Truy cập http://vcb-xacthuc.top để cập nhật ngay." },
-    { "label": "Việc nhẹ lương cao", "text": "Tuyển CTV làm nhiệm vụ tại nhà, lương 500k-1tr/ngày, nhận hoa hồng ngay, liên hệ Zalo để nhận việc." },
-    { "label": "Giả người thân", "text": "Mẹ ơi con đổi số mới, mẹ chuyển giúp con 5 triệu gấp, lát con giải thích." },
-    { "label": "OTP thật (an toàn)", "text": "Mã OTP của bạn là 482913. Không chia sẻ mã này với bất kỳ ai." }
+    {
+      "id": "bank",
+      "label": "Giả ngân hàng",
+      "text": "[NGÂN HÀNG] Tài khoản của quý khách sẽ bị khóa trong 2 giờ do chưa cập nhật sinh trắc học. Truy cập http://vcb-xacthuc.top để cập nhật ngay."
+    },
+    {
+      "id": "job",
+      "label": "Việc nhẹ lương cao",
+      "text": "Tuyển cộng tác viên làm nhiệm vụ tại nhà, lương 500.000–1.000.000 đồng/ngày. Yêu cầu nạp tiền trước để mở nhiệm vụ và nhận hoa hồng. Liên hệ Zalo để nhận việc."
+    },
+    {
+      "id": "relative",
+      "label": "Giả người thân",
+      "text": "Mẹ ơi, con đổi số điện thoại mới. Mẹ chuyển giúp con 5 triệu đồng gấp nhé, lát con giải thích."
+    },
+    {
+      "id": "otp",
+      "label": "OTP an toàn",
+      "text": "Mã OTP của bạn là 482913. Không chia sẻ mã này với bất kỳ ai, kể cả người tự xưng là nhân viên ngân hàng."
+    }
   ]
 }
