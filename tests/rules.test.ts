@@ -6,7 +6,11 @@ import {
   domainAgeSignals,
 } from "@/lib/rules/url";
 import { maskSensitive } from "@/lib/privacy/mask";
-import { hashTarget, normalize } from "@/lib/rules/account";
+import {
+  hashTarget,
+  normalize,
+  reportSignals,
+} from "@/lib/rules/account";
 import { AnalysisSchema } from "@/lib/ai/schema";
 import { enforceFloor } from "@/lib/ai/guardrail";
 
@@ -293,6 +297,46 @@ describe("account hashing", () => {
     ).toBe(
       hashTarget("phone", "0912 345 678"),
     );
+  });
+});
+
+describe("community report signals", () => {
+  it("không cảnh báo khi chưa có báo cáo", () => {
+    const signals = reportSignals(0);
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.level).toBeUndefined();
+    expect(signals[0]?.text).toContain(
+      "không đồng nghĩa là an toàn",
+    );
+  });
+
+  it("suspicious khi có 1 reporter", () => {
+    const signals = reportSignals(1);
+
+    expect(signals[0]?.level).toBe("suspicious");
+    expect(signals[0]?.text).toContain("1 báo cáo");
+  });
+
+  it("suspicious khi có 2 reporter", () => {
+    const signals = reportSignals(2);
+
+    expect(signals[0]?.level).toBe("suspicious");
+    expect(signals[0]?.text).toContain("2 báo cáo");
+  });
+
+  it("dangerous khi có 3 reporter", () => {
+    const signals = reportSignals(3);
+
+    expect(signals[0]?.level).toBe("dangerous");
+    expect(signals[0]?.text).toContain("3 người khác nhau");
+  });
+
+  it("dangerous khi có 5 reporter", () => {
+    const signals = reportSignals(5);
+
+    expect(signals[0]?.level).toBe("dangerous");
+    expect(signals[0]?.text).toContain("5 người khác nhau");
   });
 });
 
