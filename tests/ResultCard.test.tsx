@@ -168,13 +168,41 @@ describe("ResultCard", () => {
     }
   });
 
-  it("tạo link xác nhận cho người thân", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        link: "/family/demo-token",
-      }),
-    });
+  it("tạo link xác nhận và hiển thị tracker cho người thân", async () => {
+    const token = "demo-token-123456789012";
+    const linkPath = `/family/${token}`;
+
+    const fetchMock = vi.fn().mockImplementation(
+      async (input: string, init?: RequestInit) => {
+        // API tạo yêu cầu.
+        if (input === "/api/family") {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              token,
+              link: linkPath,
+            }),
+          };
+        }
+
+        // API polling trạng thái.
+        if (input === `/api/family/${token}`) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              summary: "Kiểm tra giao dịch thử nghiệm",
+              risk_level: "suspicious",
+              reasons: [],
+              status: "pending",
+            }),
+          };
+        }
+
+        throw new Error(`Unexpected fetch: ${input}`);
+      },
+    );
 
     vi.stubGlobal("fetch", fetchMock);
 
@@ -186,20 +214,26 @@ describe("ResultCard", () => {
       }),
     );
 
+    // Component FamilyRequestTracker xuất hiện.
     expect(
-      await screen.findByText(
-        "Link xác nhận cho người thân",
-      ),
+      await screen.findByText("Theo dõi phản hồi người thân"),
     ).toBeTruthy();
 
-    const link = screen.getByRole("link", {
-      name: "/family/demo-token",
+    // Polling nhận được trạng thái pending.
+    expect(
+      await screen.findByText(/Đang chờ người thân phản hồi/),
+    ).toBeTruthy();
+
+    // Link được hiển thị chính xác.
+    const familyLink = screen.getByRole("link", {
+      name: new RegExp(token),
     });
 
-    expect(link.getAttribute("href")).toBe(
-      "/family/demo-token",
+    expect(familyLink.getAttribute("href")).toBe(
+      new URL(linkPath, window.location.origin).toString(),
     );
 
+    // Xác nhận API tạo link được gọi bằng POST.
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/family",
       expect.objectContaining({
@@ -209,8 +243,18 @@ describe("ResultCard", () => {
         },
       }),
     );
-  });
 
+    // Xác nhận API polling được gọi bằng GET.
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/family/${token}`,
+        expect.objectContaining({
+          method: "GET",
+          cache: "no-store",
+        }),
+      );
+    });
+  });
   it("hiển thị thông báo khi API family thất bại", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,

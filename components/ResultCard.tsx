@@ -9,6 +9,7 @@ import type { Analysis } from "@/lib/ai/schema";
 import RiskBadge from "./RiskBadge";
 import SpeakButton from "./SpeakButton";
 import BillExtractedDetails from "./BillExtractedDetails";
+import FamilyRequestTracker from "@/components/FamilyRequestTracker";
 
 
 /**
@@ -45,6 +46,7 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 type FamilyResponse = {
+  token?: string;
   link?: string;
   error?: string;
 };
@@ -59,6 +61,7 @@ export default function ResultCard({
   billMode?: boolean;
 }) {
   const [link, setLink] = useState<string | null>(null);
+  const [familyToken, setFamilyToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copying, setCopying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -104,7 +107,8 @@ export default function ResultCard({
       if (
         !response.ok ||
         !payload ||
-        typeof payload.link !== "string"
+        typeof payload.link !== "string" ||
+        typeof payload.token !== "string"
       ) {
         throw new Error(
           payload?.error ||
@@ -113,6 +117,7 @@ export default function ResultCard({
       }
 
       setLink(payload.link);
+      setFamilyToken(payload.token);
       setNotice("Đã tạo link xác nhận cho người thân.");
 
       // Mở bảng chia sẻ nếu trình duyệt hỗ trợ.
@@ -145,20 +150,6 @@ export default function ResultCard({
     } finally {
       setBusy(false);
     }
-  }
-
-  async function copyFamilyLink() {
-    if (!link) return;
-
-    const success = await copyText(
-      new URL(link, window.location.origin).toString(),
-    );
-
-    setNotice(
-      success
-        ? "Đã sao chép link gửi người thân."
-        : "Không sao chép được link. Hãy mở link bên dưới.",
-    );
   }
 
   const speakText = [
@@ -277,29 +268,12 @@ export default function ResultCard({
       </div>
 
       {/* Kết quả chia sẻ */}
-      {link && (
-        <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 p-3">
-          <p className="font-semibold text-blue-900">
-            Link xác nhận cho người thân
-          </p>
-
-          <a
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="break-all text-sm text-blue-700 underline"
-          >
-            {link}
-          </a>
-
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={copyFamilyLink}
-          >
-            Sao chép link
-          </button>
-        </div>
+      {/* Theo dõi phản hồi của người thân */}
+      {link && familyToken && (
+        <FamilyRequestTracker
+          token={familyToken}
+          link={link}
+        />
       )}
 
       {notice && (
