@@ -2,7 +2,6 @@
 import type { Analysis } from "@/lib/ai/schema";
 import type { Signal } from "@/lib/rules/text";
 
-type BillExtracted = NonNullable<Analysis["extracted"]>;
 
 // Chỉ chọn các trường dữ liệu dạng string | null.
 // Không đưa unreadable_fields và not_detected_fields vào đây.
@@ -48,7 +47,7 @@ function isMissing(value: string | null | undefined): boolean {
  * Không cố gắng xác định giá trị tiền thực tế.
  */
 export function isPlausibleAmountFormat(value: string): boolean {
-    let normalized = value
+    const normalized = value
         .trim()
         .replace(/^(?:vnd|vnđ|đ|₫)\s*/iu, "")
         .replace(/\s*(?:vnd|vnđ|đồng|đ|₫)$/iu, "")
@@ -475,7 +474,7 @@ export function applyBillSignals(
 
         share_message: shouldRaiseToSuspicious
             ? "Ảnh bill có một số thông tin cần xác minh. " +
-              "Hãy kiểm tra số dư và lịch sử giao dịch trong ứng dụng ngân hàng chính thức trước khi giao hàng."
+            "Hãy kiểm tra số dư và lịch sử giao dịch trong ứng dụng ngân hàng chính thức trước khi giao hàng."
             : analysis.share_message,
 
         limitations: (

@@ -1,7 +1,6 @@
 
 import type { Analysis } from "@/lib/ai/schema";
 
-type BillExtracted = NonNullable<Analysis["extracted"]>;
 
 type BillValueField =
     | "amount"
@@ -176,13 +175,13 @@ export default function BillExtractedDetails({
                 </p>
 
                 <p>
-                    "Không tìm thấy trong văn bản OCR" không chứng minh
+                    &quot;Không tìm thấy trong văn bản OCR&quot; không chứng minh
                     rằng trường đó không xuất hiện trên ảnh gốc. OCR có
                     thể bỏ sót nội dung.
                 </p>
 
                 <p>
-                    "Có dấu vết nhưng không đọc rõ" nghĩa là văn bản OCR
+                    &quot;Có dấu vết nhưng không đọc rõ&quot; nghĩa là văn bản OCR
                     có dấu hiệu liên quan nhưng chưa đủ dữ liệu để đọc.
                 </p>
             </div>

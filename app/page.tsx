@@ -70,7 +70,7 @@ export default function ScanPage() {
   }
 
   // Chọn một trong bốn mẫu demo.
-  function useDemo(sampleText: string) {
+  function applyDemoSample(sampleText: string) {
     // Xóa kết quả cũ và hủy request trước đó.
     reset();
 
@@ -167,7 +167,7 @@ export default function ScanPage() {
             type="button"
             className="btn-ghost"
             disabled={loading}
-            onClick={() => useDemo(sample.text)}
+            onClick={() => applyDemoSample(sample.text)}
             title={sample.text}
             aria-label={`Dùng mẫu demo: ${sample.label}`}
           >
