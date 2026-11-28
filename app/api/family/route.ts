@@ -1,4 +1,4 @@
-
+﻿
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import crypto from "crypto";
@@ -123,10 +123,7 @@ export async function POST(req: Request) {
       .single();
 
     if (error || !data) {
-      console.error("FAMILY_CREATE_FAILED", {
-        code: error?.code,
-        message: error?.message,
-      });
+      console.error("FAMILY_CREATE_FAILED");
 
       return NextResponse.json(
         { error: "Không tạo được yêu cầu" },
@@ -143,13 +140,8 @@ export async function POST(req: Request) {
       token: data.token,
       link: `${base}/family/${encodeURIComponent(data.token)}`,
     });
-  } catch (error) {
-    console.error(
-      "FAMILY_CREATE_UNEXPECTED_ERROR",
-      error instanceof Error
-        ? error.message
-        : "Unknown error",
-    );
+  } catch {
+    console.error("FAMILY_CREATE_UNEXPECTED_ERROR");
 
     return NextResponse.json(
       {

@@ -1,4 +1,4 @@
-
+﻿
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -126,10 +126,7 @@ export async function GET(
     const { data, error } = await loadRequest(params.token);
 
     if (error) {
-      console.error("FAMILY_GET_FAILED", {
-        code: error.code,
-        message: error.message,
-      });
+      console.error("FAMILY_GET_FAILED");
 
       return NextResponse.json(
         { error: "Không thể tải yêu cầu" },
@@ -158,11 +155,8 @@ export async function GET(
         "Cache-Control": "no-store",
       },
     });
-  } catch (error) {
-    console.error(
-      "FAMILY_GET_UNEXPECTED_ERROR",
-      error instanceof Error ? error.message : "Unknown error",
-    );
+  } catch {
+    console.error("FAMILY_GET_UNEXPECTED_ERROR");
 
     return NextResponse.json(
       { error: "Dịch vụ hiện không khả dụng" },
@@ -205,11 +199,7 @@ export async function POST(
       await loadRequest(params.token);
 
     if (loadError) {
-      console.error("FAMILY_REPLY_LOAD_FAILED", {
-        code: loadError.code,
-        message: loadError.message,
-      });
-
+      console.error("FAMILY_REPLY_LOAD_FAILED");
       return NextResponse.json(
         { error: "Không thể tải yêu cầu" },
         { status: 500 },
@@ -269,10 +259,7 @@ export async function POST(
         .maybeSingle();
 
     if (updateError) {
-      console.error("FAMILY_REPLY_UPDATE_FAILED", {
-        code: updateError.code,
-        message: updateError.message,
-      });
+      console.error("FAMILY_REPLY_UPDATE_FAILED");
 
       return NextResponse.json(
         { error: "Không thể lưu phản hồi" },
@@ -312,11 +299,8 @@ export async function POST(
     }
 
     return NextResponse.json({ ok: true });
-  } catch (error) {
-    console.error(
-      "FAMILY_REPLY_UNEXPECTED_ERROR",
-      error instanceof Error ? error.message : "Unknown error",
-    );
+  } catch {
+    console.error("FAMILY_REPLY_UNEXPECTED_ERROR");
 
     return NextResponse.json(
       { error: "Dịch vụ phản hồi hiện không khả dụng" },

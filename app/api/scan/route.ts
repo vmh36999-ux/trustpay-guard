@@ -1,4 +1,4 @@
-
+﻿
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -235,11 +235,8 @@ export async function POST(req: Request) {
         },
       },
     );
-  } catch (error) {
-    console.error(
-      "[SCAN_ROUTE_FAILED]",
-      error instanceof Error ? error.message : "Unknown error",
-    );
+  } catch {
+    console.error("[SCAN_ROUTE_FAILED]");
 
     return fail(
       500,

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-
+import "server-only";
 let _admin: SupabaseClient | null = null;
 
 export function isSupabaseConfigured() {
