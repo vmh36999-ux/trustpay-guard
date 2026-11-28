@@ -294,35 +294,42 @@ export default function FamilyResponderPage({
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-12">
-        <div className="rounded-2xl border bg-white p-6 text-center shadow-sm">
+      <div className="page-shell page-shell-narrow">
+        <div className="card text-center">
           <p className="text-gray-600">
             Đang tải yêu cầu xác minh...
           </p>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (error || !row) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-12">
-        <div className="rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
+      <div className="page-shell page-shell-narrow">
+        <div className="card">
           <h1 className="text-xl font-bold text-red-700">
             Không thể mở yêu cầu
           </h1>
           <p className="mt-3 text-gray-600">
             {error ?? "Không tìm thấy yêu cầu xác minh."}
           </p>
+          <button
+            type="button"
+            className="btn-ghost mt-5"
+            onClick={() => window.location.reload()}
+          >
+            Tải lại yêu cầu
+          </button>
         </div>
-      </main>
+      </div>
     );
   }
 
   const alreadyResponded = row.status !== "pending";
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-8">
+    <div className="page-shell page-shell-narrow space-y-5">
       <header>
         <p className="text-sm font-semibold text-blue-700">
           TRUSTPAY GUARD · FAMILY MODE
@@ -338,7 +345,7 @@ export default function FamilyResponderPage({
         </p>
       </header>
 
-      <section className="rounded-2xl border bg-white p-5 shadow-sm">
+      <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-gray-900">
             Tình huống cần xác minh
@@ -369,7 +376,7 @@ export default function FamilyResponderPage({
       </section>
 
       {context && (
-        <section className="rounded-2xl border bg-white p-5 shadow-sm">
+        <section className="card">
           <h2 className="font-semibold text-gray-900">
             Chi tiết giao dịch
           </h2>
@@ -446,7 +453,7 @@ export default function FamilyResponderPage({
       )}
 
       {alreadyResponded ? (
-        <section className="rounded-2xl border bg-white p-5 shadow-sm">
+        <section className="card">
           {row.status === "stop" ? (
             <>
               <h2 className="text-xl font-bold text-red-700">
@@ -497,7 +504,7 @@ export default function FamilyResponderPage({
         </section>
       ) : (
         <>
-          <section className="rounded-2xl border bg-white p-5 shadow-sm">
+          <section className="card">
             <h2 className="font-semibold text-gray-900">
               Bước 1. Chọn kênh xác minh
             </h2>
@@ -510,7 +517,7 @@ export default function FamilyResponderPage({
 
             <label
               htmlFor="verification-method"
-              className="mt-4 block text-sm font-medium text-gray-700"
+              className="field-label mt-4"
             >
               Phương thức xác minh
             </label>
@@ -541,7 +548,7 @@ export default function FamilyResponderPage({
             </select>
           </section>
 
-          <section className="rounded-2xl border bg-white p-5 shadow-sm">
+          <section className="card">
             <h2 className="font-semibold text-gray-900">
               Bước 2. Hoàn thành checklist
             </h2>
@@ -566,7 +573,7 @@ export default function FamilyResponderPage({
                         event.target.checked,
                       )
                     }
-                    className="mt-1 h-4 w-4 rounded"
+                    className="mt-1 h-5 w-5 shrink-0 rounded accent-blue-700"
                   />
 
                   <span className="text-sm leading-6 text-gray-800">
@@ -582,14 +589,14 @@ export default function FamilyResponderPage({
             </p>
           </section>
 
-          <section className="rounded-2xl border bg-white p-5 shadow-sm">
+          <section className="card">
             <h2 className="font-semibold text-gray-900">
               Bước 3. Ý kiến người thân
             </h2>
 
             <label
               htmlFor="responder-note"
-              className="mt-3 block text-sm text-gray-600"
+              className="field-label mt-3"
             >
               Ghi chú hoặc lý do khuyến nghị (không bắt buộc)
             </label>
@@ -603,7 +610,7 @@ export default function FamilyResponderPage({
               maxLength={200}
               rows={3}
               placeholder="Ví dụ: Tôi đã gọi số điện thoại trên website chính thức..."
-              className="mt-2 w-full rounded-lg border border-gray-300 p-3 text-sm"
+              className="input mt-2"
             />
 
             <p className="mt-1 text-right text-xs text-gray-500">
@@ -614,7 +621,7 @@ export default function FamilyResponderPage({
           {actionError && (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              className="alert alert-danger"
             >
               {actionError}
             </div>
@@ -625,7 +632,7 @@ export default function FamilyResponderPage({
               type="button"
               onClick={() => respond("confirmed_safe")}
               disabled={!canConfirm || sending}
-              className="w-full rounded-xl bg-green-600 px-4 py-3 font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+              className="btn-primary w-full"
             >
               {sending
                 ? "Đang gửi phản hồi..."
@@ -636,7 +643,7 @@ export default function FamilyResponderPage({
               type="button"
               onClick={() => respond("stop")}
               disabled={sending}
-              className="w-full rounded-xl border border-red-300 bg-white px-4 py-3 font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-ghost w-full border-red-300 text-red-700 hover:bg-red-50"
             >
               Khuyên người thân dừng lại
             </button>
@@ -654,6 +661,6 @@ export default function FamilyResponderPage({
         Checklist do người thân tự khai báo, không phải bằng chứng
         xác thực độc lập từ hệ thống.
       </footer>
-    </main>
+    </div>
   );
 }

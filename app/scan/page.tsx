@@ -1,236 +1,155 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
-
 import ResultCard from "@/components/ResultCard";
 import ImageUpload from "@/components/ImageUpload";
 import ResultSkeleton from "@/components/ResultSkeleton";
 import ErrorPanel from "@/components/ErrorPanel";
-
+import PageHeader from "@/components/PageHeader";
 import { useAnalyze } from "@/lib/useAnalyze";
 import { useElapsed } from "@/lib/useElapsed";
 import { stageMessage } from "@/lib/errors";
+import demoData from "@/samples/messages.json";
 
 const MAX_CHARS = 4000;
 
-const DEMO =
-  "[NGÂN HÀNG] Tài khoản của quý khách sẽ bị khóa trong 2 giờ do chưa cập nhật sinh trắc học. Truy cập http://vcb-xacthuc.top để cập nhật ngay.";
-
 export default function ScanPage() {
   const [text, setText] = useState("");
-
   const [img, setImg] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [imgError, setImgError] = useState<string | null>(null);
 
-  const [imgError, setImgError] = useState<string | null>(
-    null,
-  );
-
-  const {
-    loading,
-    errorInfo,
-    data,
-    run,
-    retry,
-    cancel,
-    reset,
-  } = useAnalyze("/api/scan");
-
+  const { loading, errorInfo, data, run, retry, cancel, reset } =
+    useAnalyze("/api/scan");
   const elapsed = useElapsed(loading);
 
-  // Tự động cuộn tới kết quả hoặc lỗi.
   useEffect(() => {
     if (!loading && (data || errorInfo)) {
       window.setTimeout(() => {
-        document
-          .getElementById("scan-result")
-          ?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
+        document.getElementById("scan-result")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
       }, 0);
     }
   }, [loading, data, errorInfo]);
 
-  // Thu hồi URL preview để tránh rò rỉ bộ nhớ.
   useEffect(() => {
     return () => {
-      if (preview) {
-        URL.revokeObjectURL(preview);
-      }
+      if (preview) URL.revokeObjectURL(preview);
     };
   }, [preview]);
 
-  function setImage(
-    base64: string | null,
-    previewUrl: string | null,
-  ) {
+  function setImage(base64: string | null, previewUrl: string | null) {
     setImg(base64);
     setPreview(previewUrl);
   }
 
-  function useDemo() {
+  function applyDemoSample(sampleText: string) {
     reset();
-
     setImage(null, null);
     setImgError(null);
-    setText(DEMO);
+    setText(sampleText);
   }
 
-  const canSubmit =
-    !loading &&
-    (text.trim().length > 0 || !!img);
+  const canSubmit = !loading && (text.trim().length > 0 || !!img);
 
   function submit() {
     if (!canSubmit) return;
-
-    run({
-      text: text.trim() || undefined,
-      imageBase64: img ?? undefined,
-    });
+    run({ text: text.trim() || undefined, imageBase64: img ?? undefined });
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">
-        Kiểm tra tin nhắn / link
-      </h1>
+    <div className="page-shell page-shell-narrow">
+      <PageHeader
+        eyebrow="KIỂM TRA NỘI DUNG"
+        title="Tin nhắn hoặc đường link đáng ngờ"
+        description="Dán nội dung bạn nhận được hoặc tải ảnh chụp màn hình. Hệ thống sẽ phân tích dấu hiệu rủi ro và gợi ý bước tiếp theo."
+      />
 
-      <div>
-        <label
-          htmlFor="scan-message"
-          className="sr-only"
-        >
-          Tin nhắn hoặc đường link cần kiểm tra
-        </label>
+      <section className="card space-y-5" aria-labelledby="scan-input-title">
+        <div>
+          <h2 id="scan-input-title" className="section-title">1. Nhập nội dung cần kiểm tra</h2>
+          <label htmlFor="scan-message" className="field-label mt-4">Tin nhắn hoặc đường link</label>
+          <textarea
+            id="scan-message"
+            className="input min-h-[180px]"
+            placeholder="Dán nguyên văn tin nhắn hoặc đường link vào đây…"
+            value={text}
+            maxLength={MAX_CHARS}
+            disabled={loading}
+            onChange={(event) => {
+              if (data || errorInfo) reset();
+              setText(event.target.value);
+            }}
+          />
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="helper-text mt-0">Không nhập OTP, mật khẩu hoặc thông tin thẻ.</span>
+            <span className="text-sm tabular-nums text-slate-600">{text.length}/{MAX_CHARS} ký tự</span>
+          </div>
+          {text.length > 0 && (
+            <button type="button" className="mt-3 text-sm font-semibold text-blue-700 underline underline-offset-4" disabled={loading} onClick={() => setText("")}>
+              Xóa nội dung đã nhập
+            </button>
+          )}
+        </div>
 
-        <textarea
-          id="scan-message"
-          className="input min-h-[160px]"
-          placeholder="Dán tin nhắn hoặc link đáng ngờ vào đây…"
-          value={text}
-          maxLength={MAX_CHARS}
-          disabled={loading}
-          onChange={(event) =>
-            setText(event.target.value)
-          }
-        />
-
-        <div className="mt-1 flex justify-between text-sm text-slate-500">
-          <span>
-            {text.length > 0 && (
-              <button
-                type="button"
-                className="underline"
-                disabled={loading}
-                onClick={() => setText("")}
-              >
-                Xóa nội dung
+        <div className="border-t border-slate-200 pt-5">
+          <h3 className="font-bold text-slate-800">Hoặc tải ảnh chụp màn hình</h3>
+          <p className="helper-text">Chọn ảnh trong thiết bị hoặc chụp ảnh bằng camera (nếu trình duyệt hỗ trợ).</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <ImageUpload
+              disabled={loading}
+              onReady={(base64, previewUrl) => {
+                reset();
+                setImgError(null);
+                setImage(base64, previewUrl);
+              }}
+              onError={(message) => {
+                setImage(null, null);
+                setImgError(message);
+              }}
+            />
+            {preview && (
+              <button type="button" className="btn-ghost" disabled={loading} onClick={() => { setImage(null, null); reset(); }}>
+                Bỏ ảnh đã chọn
               </button>
             )}
-          </span>
+          </div>
 
-          <span>
-            {text.length}/{MAX_CHARS}
-          </span>
+          {preview && (
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="mb-2 text-sm font-semibold">Ảnh đã chọn</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={preview} alt="Ảnh đã chọn để kiểm tra" className="max-h-72 max-w-full rounded-lg object-contain" />
+            </div>
+          )}
         </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <ImageUpload
-          disabled={loading}
-          onReady={(base64, previewUrl) => {
-            reset();
-            setImgError(null);
-            setImage(base64, previewUrl);
-          }}
-          onError={(message) => {
-            setImage(null, null);
-            setImgError(message);
-          }}
-        />
+        {imgError && <p role="alert" className="alert alert-danger">{imgError}</p>}
 
-        <button
-          type="button"
-          className="btn-ghost"
-          disabled={loading}
-          onClick={useDemo}
-        >
-          Dùng mẫu demo
+        <div className="border-t border-slate-200 pt-5">
+          <h3 className="font-bold text-slate-800">Thử với nội dung mẫu</h3>
+          <p className="helper-text">Các mẫu dưới đây được tạo để minh họa, không phải tin nhắn của người thật.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {demoData.messages.map((sample) => (
+              <button key={sample.id} type="button" className="btn-ghost" disabled={loading} onClick={() => applyDemoSample(sample.text)}>
+                {sample.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button type="button" className="btn-primary w-full" disabled={!canSubmit} onClick={submit}>
+          {loading ? "Đang kiểm tra nội dung…" : "Bắt đầu kiểm tra"}
         </button>
+      </section>
 
-        {preview && (
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={loading}
-            onClick={() => {
-              setImage(null, null);
-              reset();
-            }}
-          >
-            Bỏ ảnh
-          </button>
-        )}
-      </div>
-
-      {imgError && (
-        <p
-          role="alert"
-          className="rounded-xl bg-danger-bg p-3 text-danger"
-        >
-          {imgError}
-        </p>
-      )}
-
-      {preview && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={preview}
-          alt="Ảnh đã chọn để kiểm tra"
-          className="max-h-64 rounded-xl border object-contain"
-        />
-      )}
-
-      <button
-        type="button"
-        className="btn-primary w-full"
-        disabled={!canSubmit}
-        onClick={submit}
-      >
-        {loading
-          ? "AI đang kiểm tra…"
-          : "Kiểm tra ngay"}
-      </button>
-
-      <div
-        id="scan-result"
-        className="scroll-mt-4"
-      >
-        {loading && (
-          <ResultSkeleton
-            message={stageMessage(elapsed)}
-            onCancel={
-              elapsed >= 12000 ? cancel : undefined
-            }
-          />
-        )}
-
-        {!loading && errorInfo && (
-          <ErrorPanel
-            error={errorInfo}
-            onRetry={retry}
-          />
-        )}
-
-        {!loading && data && (
-          <ResultCard
-            r={data.result}
-            aiFailed={data.aiFailed}
-          />
-        )}
-      </div>
+      <section id="scan-result" className="mt-6 scroll-mt-6 space-y-4" aria-label="Kết quả kiểm tra">
+        {loading && <ResultSkeleton message={stageMessage(elapsed)} onCancel={elapsed >= 12000 ? cancel : undefined} />}
+        {!loading && errorInfo && <ErrorPanel error={errorInfo} onRetry={retry} />}
+        {!loading && data && <ResultCard r={data.result} aiFailed={data.aiFailed} />}
+      </section>
     </div>
   );
 }

@@ -46,7 +46,7 @@ export default function ErrorPanel({
     return (
         <div
             role="alert"
-            className="space-y-3 rounded-2xl border-2 border-danger bg-danger-bg p-4 text-danger"
+            className="alert alert-danger space-y-3"
         >
             <p className="text-lg font-semibold">
                 {error.message}

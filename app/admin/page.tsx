@@ -97,7 +97,7 @@ function StatCard({
 }) {
   return (
     <div className="card min-w-0">
-      <p className="text-sm font-medium text-gray-500">
+      <p className="text-base font-semibold text-gray-600">
         {label}
       </p>
 
@@ -107,7 +107,7 @@ function StatCard({
         {formatNumber(value)}
       </p>
 
-      <p className="mt-1 text-xs text-gray-500">
+      <p className="mt-1 text-sm text-gray-600">
         {description}
       </p>
     </div>
@@ -199,7 +199,7 @@ export default function AdminPage() {
   }));
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+    <div className="page-shell page-shell-wide space-y-5">
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -383,13 +383,13 @@ export default function AdminPage() {
                       dataKey="day"
                       tickFormatter={formatDay}
                       minTickGap={12}
-                      tick={{ fontSize: 11 }}
+                      tick={{ fontSize: 14 }}
                     />
 
                     <YAxis
                       allowDecimals={false}
                       width={38}
-                      tick={{ fontSize: 11 }}
+                      tick={{ fontSize: 14 }}
                     />
 
                     <Tooltip
@@ -404,7 +404,7 @@ export default function AdminPage() {
 
                     <Legend
                       wrapperStyle={{
-                        fontSize: 12,
+                        fontSize: 14,
                       }}
                     />
 
@@ -446,6 +446,33 @@ export default function AdminPage() {
                   </LineChart>
                 </ResponsiveContainer>
               </div>
+            )}
+
+            {stats.byDay.length > 0 && (
+              <details className="mt-4 rounded-xl border border-slate-200 p-4">
+                <summary className="cursor-pointer font-semibold text-blue-800">Xem số liệu dạng bảng</summary>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[620px] text-left text-sm">
+                    <caption className="sr-only">Thống kê lượt quét theo ngày</caption>
+                    <thead><tr className="border-b text-slate-600">
+                      <th scope="col" className="p-2">Ngày</th>
+                      <th scope="col" className="p-2">Tổng lượt</th>
+                      <th scope="col" className="p-2">An toàn</th>
+                      <th scope="col" className="p-2">Nghi ngờ</th>
+                      <th scope="col" className="p-2">Nguy hiểm</th>
+                    </tr></thead>
+                    <tbody>{stats.byDay.map((item) => (
+                      <tr key={item.day} className="border-b last:border-0">
+                        <th scope="row" className="p-2 font-medium">{item.day}</th>
+                        <td className="p-2 tabular-nums">{formatNumber(item.total)}</td>
+                        <td className="p-2 tabular-nums">{formatNumber(item.safe)}</td>
+                        <td className="p-2 tabular-nums">{formatNumber(item.suspicious)}</td>
+                        <td className="p-2 tabular-nums">{formatNumber(item.dangerous)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </details>
             )}
           </section>
 
@@ -489,7 +516,7 @@ export default function AdminPage() {
                       textAnchor="end"
                       height={85}
                       tick={{
-                        fontSize: 10,
+                        fontSize: 13,
                       }}
                     />
 
@@ -497,7 +524,7 @@ export default function AdminPage() {
                       allowDecimals={false}
                       width={38}
                       tick={{
-                        fontSize: 11,
+                        fontSize: 14,
                       }}
                     />
 
@@ -517,6 +544,27 @@ export default function AdminPage() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
+            )}
+
+            {chartByType.length > 0 && (
+              <details className="mt-4 rounded-xl border border-slate-200 p-4">
+                <summary className="cursor-pointer font-semibold text-blue-800">Xem số liệu dạng bảng</summary>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[420px] text-left text-sm">
+                    <caption className="sr-only">Số lượt theo loại kịch bản lừa đảo</caption>
+                    <thead><tr className="border-b text-slate-600">
+                      <th scope="col" className="p-2">Loại kịch bản</th>
+                      <th scope="col" className="p-2">Số lượt</th>
+                    </tr></thead>
+                    <tbody>{chartByType.map((item) => (
+                      <tr key={item.label} className="border-b last:border-0">
+                        <th scope="row" className="p-2 font-medium">{item.label}</th>
+                        <td className="p-2 tabular-nums">{formatNumber(item.count)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </details>
             )}
           </section>
 
@@ -541,6 +589,6 @@ export default function AdminPage() {
           Không có dữ liệu Dashboard.
         </section>
       )}
-    </main>
+    </div>
   );
 }

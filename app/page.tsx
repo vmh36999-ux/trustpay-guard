@@ -1,258 +1,89 @@
-"use client";
+import Link from "next/link";
+import PageHeader from "@/components/PageHeader";
 
-import { useEffect, useState } from "react";
+const SERVICES = [
+  {
+    href: "/scan",
+    mark: "01",
+    title: "Kiểm tra tin nhắn và đường link",
+    description: "Dán nội dung đáng ngờ hoặc chọn ảnh để nhận diện dấu hiệu giả mạo, dụ chuyển tiền và đánh cắp thông tin.",
+    action: "Bắt đầu kiểm tra",
+  },
+  {
+    href: "/bill",
+    mark: "02",
+    title: "Kiểm tra bill chuyển khoản",
+    description: "Đọc thông tin trên ảnh biên nhận và tìm dấu hiệu bất thường trước khi xác nhận giao hàng.",
+    action: "Kiểm tra bill",
+  },
+  {
+    href: "/lookup",
+    mark: "03",
+    title: "Tra cứu tài khoản, số điện thoại, link",
+    description: "Tham khảo dữ liệu báo cáo cộng đồng. Không có báo cáo không đồng nghĩa đối tượng an toàn.",
+    action: "Mở tra cứu",
+  },
+  {
+    href: "/family",
+    mark: "04",
+    title: "Nhờ người thân xác minh",
+    description: "Tạo link để người thân cùng kiểm tra tình huống trước khi bạn chuyển tiền hoặc cung cấp thông tin.",
+    action: "Tạo yêu cầu xác minh",
+  },
+];
 
-import ResultCard from "@/components/ResultCard";
-import ImageUpload from "@/components/ImageUpload";
-import ResultSkeleton from "@/components/ResultSkeleton";
-import ErrorPanel from "@/components/ErrorPanel";
-
-import { useAnalyze } from "@/lib/useAnalyze";
-import { useElapsed } from "@/lib/useElapsed";
-import { stageMessage } from "@/lib/errors";
-
-import demoData from "@/samples/messages.json";
-
-const MAX_CHARS = 4000;
-
-export default function ScanPage() {
-  const [text, setText] = useState("");
-
-  const [img, setImg] = useState<string | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-
-  const [imgError, setImgError] = useState<string | null>(
-    null,
-  );
-
-  const {
-    loading,
-    errorInfo,
-    data,
-    run,
-    retry,
-    cancel,
-    reset,
-  } = useAnalyze("/api/scan");
-
-  const elapsed = useElapsed(loading);
-
-  // Tự động cuộn tới kết quả hoặc lỗi.
-  useEffect(() => {
-    if (!loading && (data || errorInfo)) {
-      window.setTimeout(() => {
-        document
-          .getElementById("scan-result")
-          ?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-      }, 0);
-    }
-  }, [loading, data, errorInfo]);
-
-  // Thu hồi URL preview để tránh rò rỉ bộ nhớ.
-  useEffect(() => {
-    return () => {
-      if (preview) {
-        URL.revokeObjectURL(preview);
-      }
-    };
-  }, [preview]);
-
-  // Quản lý ảnh người dùng chọn.
-  function setImage(
-    base64: string | null,
-    previewUrl: string | null,
-  ) {
-    setImg(base64);
-    setPreview(previewUrl);
-  }
-
-  // Chọn một trong bốn mẫu demo.
-  function applyDemoSample(sampleText: string) {
-    // Xóa kết quả cũ và hủy request trước đó.
-    reset();
-
-    // Bỏ ảnh preview cũ.
-    setImage(null, null);
-
-    // Xóa lỗi upload ảnh.
-    setImgError(null);
-
-    // Điền nội dung mẫu vào textarea.
-    setText(sampleText);
-  }
-
-  // Kiểm tra điều kiện cho phép scan.
-  const canSubmit =
-    !loading &&
-    (text.trim().length > 0 || !!img);
-
-  // Gửi nội dung tới API scan.
-  function submit() {
-    if (!canSubmit) return;
-
-    run({
-      text: text.trim() || undefined,
-      imageBase64: img ?? undefined,
-    });
-  }
-
+export default function HomePage() {
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">
-        Kiểm tra tin nhắn / link
-      </h1>
+    <div className="page-shell">
+      <PageHeader
+        eyebrow="TRỢ LÝ AN TOÀN GIAO DỊCH"
+        title="Dừng một chút, kiểm tra trước khi chuyển tiền"
+        description="TrustPay Guard giúp bạn xem xét tin nhắn, đường link, hóa đơn chuyển khoản và thông tin liên hệ có dấu hiệu lừa đảo."
+      />
 
-      {/* Khu vực nhập tin nhắn hoặc đường link */}
-      <div>
-        <label
-          htmlFor="scan-message"
-          className="sr-only"
-        >
-          Tin nhắn hoặc đường link cần kiểm tra
-        </label>
-
-        <textarea
-          id="scan-message"
-          className="input min-h-[160px]"
-          placeholder="Dán tin nhắn hoặc link đáng ngờ vào đây…"
-          value={text}
-          maxLength={MAX_CHARS}
-          disabled={loading}
-          onChange={(event) =>
-            setText(event.target.value)
-          }
-        />
-
-        <div className="mt-1 flex justify-between text-sm text-slate-500">
-          <span>
-            {text.length > 0 && (
-              <button
-                type="button"
-                className="underline"
-                disabled={loading}
-                onClick={() => setText("")}
-              >
-                Xóa nội dung
-              </button>
-            )}
-          </span>
-
-          <span>
-            {text.length}/{MAX_CHARS}
-          </span>
-        </div>
-      </div>
-
-      {/* Upload ảnh và các mẫu demo */}
-      <div className="flex flex-wrap items-center gap-3">
-        <ImageUpload
-          disabled={loading}
-          onReady={(base64, previewUrl) => {
-            reset();
-            setImgError(null);
-            setImage(base64, previewUrl);
-          }}
-          onError={(message) => {
-            setImage(null, null);
-            setImgError(message);
-          }}
-        />
-
-        {demoData.messages.map((sample) => (
-          <button
-            key={sample.id}
-            type="button"
-            className="btn-ghost"
-            disabled={loading}
-            onClick={() => applyDemoSample(sample.text)}
-            title={sample.text}
-            aria-label={`Dùng mẫu demo: ${sample.label}`}
-          >
-            {sample.label}
-          </button>
-        ))}
-
-        {preview && (
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={loading}
-            onClick={() => {
-              setImage(null, null);
-              reset();
-            }}
-          >
-            Bỏ ảnh
-          </button>
-        )}
-      </div>
-
-      {/* Lỗi upload ảnh */}
-      {imgError && (
-        <p
-          role="alert"
-          className="rounded-xl bg-danger-bg p-3 text-danger"
-        >
-          {imgError}
+      <section className="alert alert-warning mb-7" aria-labelledby="safety-first">
+        <h2 id="safety-first" className="text-lg font-bold">Nguyên tắc an toàn</h2>
+        <p className="mt-1">
+          Không cung cấp OTP, mật khẩu hoặc thông tin thẻ. Không chuyển tiền chỉ vì bị thúc giục.
+          Khi còn nghi ngờ, hãy tự liên hệ ngân hàng hoặc người thân qua kênh bạn đã biết.
         </p>
-      )}
+      </section>
 
-      {/* Preview ảnh */}
-      {preview && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={preview}
-          alt="Ảnh đã chọn để kiểm tra"
-          className="max-h-64 rounded-xl border object-contain"
-        />
-      )}
+      <section aria-labelledby="service-title">
+        <div className="mb-4">
+          <h2 id="service-title" className="section-title">Bạn cần kiểm tra điều gì?</h2>
+          <p className="section-description">Chọn một chức năng để bắt đầu. Các nút được đặt tên rõ ràng để dễ sử dụng.</p>
+        </div>
 
-      {/* Nút bắt đầu phân tích */}
-      <button
-        type="button"
-        className="btn-primary w-full"
-        disabled={!canSubmit}
-        onClick={submit}
-      >
-        {loading
-          ? "AI đang kiểm tra…"
-          : "Kiểm tra ngay"}
-      </button>
+        <div className="service-grid">
+          {SERVICES.map((service) => (
+            <Link key={service.href} href={service.href} className="service-card">
+              <span className="service-card-mark" aria-hidden="true">{service.mark}</span>
+              <span className="service-card-title">{service.title}</span>
+              <span className="service-card-description">{service.description}</span>
+              <span className="service-card-action">{service.action} <span aria-hidden="true">→</span></span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
-      {/* Khu vực kết quả */}
-      <div
-        id="scan-result"
-        className="scroll-mt-4"
-      >
-        {/* Loading */}
-        {loading && (
-          <ResultSkeleton
-            message={stageMessage(elapsed)}
-            onCancel={
-              elapsed >= 12000 ? cancel : undefined
-            }
-          />
-        )}
-
-        {/* Lỗi và retry */}
-        {!loading && errorInfo && (
-          <ErrorPanel
-            error={errorInfo}
-            onRetry={retry}
-          />
-        )}
-
-        {/* Kết quả phân tích */}
-        {!loading && data && (
-          <ResultCard
-            r={data.result}
-            aiFailed={data.aiFailed}
-          />
-        )}
-      </div>
+      <section className="card mt-7" aria-labelledby="how-title">
+        <h2 id="how-title" className="section-title">Cách sử dụng</h2>
+        <ol className="mt-4 grid gap-4 md:grid-cols-3">
+          <li className="flex gap-3">
+            <span className="service-card-mark shrink-0">1</span>
+            <div><h3 className="font-bold">Chọn nội dung</h3><p className="text-sm text-slate-600">Dán tin nhắn, đường link hoặc tải ảnh cần kiểm tra.</p></div>
+          </li>
+          <li className="flex gap-3">
+            <span className="service-card-mark shrink-0">2</span>
+            <div><h3 className="font-bold">Xem dấu hiệu</h3><p className="text-sm text-slate-600">Đọc mức độ rủi ro, lý do và hành động đề xuất.</p></div>
+          </li>
+          <li className="flex gap-3">
+            <span className="service-card-mark shrink-0">3</span>
+            <div><h3 className="font-bold">Xác minh độc lập</h3><p className="text-sm text-slate-600">Liên hệ đơn vị chính thức hoặc nhờ người thân kiểm tra.</p></div>
+          </li>
+        </ol>
+      </section>
     </div>
   );
 }
