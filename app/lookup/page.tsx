@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import ResultCard from "@/components/ResultCard";
@@ -75,9 +75,8 @@ export default function LookupPage() {
         type,
         value: value.trim(),
       });
-    } catch (error) {
-      console.error("REPORT_REQUEST_FAILED", error);
-
+    } catch {
+      console.warn("REPORT_REQUEST_FAILED");
       setMsg(
         "Không thể kết nối dịch vụ báo cáo. Vui lòng thử lại.",
       );

@@ -1,11 +1,10 @@
-
+﻿
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const DEMO_MARKER = "DEMO_SEED_P8";
 const MAX_ROWS = 10_000;
-
 type ScanRow = {
     scam_type: string | null;
     risk_level: "safe" | "suspicious" | "dangerous";
@@ -109,10 +108,7 @@ export async function GET(req: Request) {
             .limit(MAX_ROWS);
 
         if (error) {
-            console.error("ADMIN_STATS_QUERY_FAILED", {
-                code: error.code,
-                message: error.message,
-            });
+            console.error("ADMIN_STATS_QUERY_FAILED");
 
             return json(
                 {
@@ -202,13 +198,8 @@ export async function GET(req: Request) {
             // true khi truy vấn chạm giới hạn 10.000 bản ghi.
             truncated: rows.length === MAX_ROWS,
         });
-    } catch (error) {
-        console.error(
-            "ADMIN_STATS_UNEXPECTED_ERROR",
-            error instanceof Error
-                ? error.message
-                : "Unknown error",
-        );
+    } catch {
+        console.error("ADMIN_STATS_UNEXPECTED_ERROR");
 
         return json(
             {

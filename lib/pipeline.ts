@@ -1,4 +1,4 @@
-
+﻿
 import { analyze, type ImageInput } from "@/lib/ai/analyze";
 import { extractTextFromImage } from "@/lib/ai/ocr";
 import { maskSensitive } from "@/lib/privacy/mask";
@@ -92,13 +92,10 @@ export async function runPipeline(p: {
     });
 
     result = enforceFloor(result, p.signals);
-  } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Unknown error";
-
-    console.error(`${failureStage}_FAILED`, message);
+  } catch {
+    console.error("PIPELINE_STAGE_FAILED", {
+      stage: failureStage,
+    });
 
     result = fallbackFromRules(p.signals);
     aiFailed = true;
@@ -144,13 +141,8 @@ export async function runPipeline(p: {
         "[SCAN_SAVE_TIMEOUT] Database save exceeded 1500ms",
       );
     }
-  } catch (error) {
-    console.error(
-      "[SCAN_SAVE_FAILED]",
-      error instanceof Error
-        ? error.message
-        : "Unknown error",
-    );
+  } catch {
+    console.error("[SCAN_SAVE_FAILED]");
   }
 
   return {

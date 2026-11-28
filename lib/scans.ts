@@ -1,4 +1,4 @@
-
+﻿
 import { supabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import type { Analysis } from "@/lib/ai/schema";
 
@@ -32,15 +32,9 @@ export async function saveScan(p: {
       });
 
     if (error) {
-      console.error("SAVE_SCAN_FAILED", {
-        code: error.code,
-        message: error.message,
-      });
+      console.error("SAVE_SCAN_FAILED");
     }
-  } catch (error) {
-    console.error(
-      "SAVE_SCAN_UNEXPECTED_ERROR",
-      error instanceof Error ? error.message : "Unknown error"
-    );
+  } catch {
+    console.error("SAVE_SCAN_UNEXPECTED_ERROR");
   }
 }

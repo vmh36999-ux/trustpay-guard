@@ -1,4 +1,4 @@
-
+﻿
 import { createWorker, PSM } from "tesseract.js";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -126,16 +126,9 @@ async function recognizeImage(
                 await worker.recognize(imageBuffer);
 
             supplementalText = supplementalResult.data.text.trim();
-        } catch (error) {
+        } catch {
             // Không làm mất kết quả OCR chính nếu lượt bổ sung thất bại.
-            const message =
-                error instanceof Error
-                    ? error.message
-                    : "Unknown supplemental OCR error";
-
-            console.warn(
-                `[OCR] Supplemental recognition failed: ${message}`,
-            );
+            console.warn("[OCR] Supplemental recognition failed");
         } finally {
             // Khôi phục cấu hình để không ảnh hưởng ảnh tiếp theo.
             await worker.setParameters(OCR_DEFAULT_PARAMETERS);

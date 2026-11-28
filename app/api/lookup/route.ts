@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { z } from "zod";
 import { rateLimit, clientKey } from "@/lib/ratelimit";
 import {
@@ -81,10 +81,7 @@ export async function POST(req: Request) {
       .maybeSingle();
 
     if (error) {
-      console.error("LOOKUP_REPORT_QUERY_FAILED", {
-        code: error.code,
-        message: error.message,
-      });
+      console.error("LOOKUP_REPORT_QUERY_FAILED");
 
       return NextResponse.json(
         {
@@ -99,13 +96,8 @@ export async function POST(req: Request) {
     // có thể xác định đối tượng hiện chưa có báo cáo.
     reporters = Number(data?.reporters ?? 0);
     lastReported = data?.last_reported ?? null;
-  } catch (error) {
-    console.error(
-      "LOOKUP_REPORT_QUERY_UNEXPECTED_ERROR",
-      error instanceof Error
-        ? error.message
-        : "Unknown error",
-    );
+  } catch {
+    console.error("LOOKUP_REPORT_QUERY_UNEXPECTED_ERROR");
 
     return NextResponse.json(
       {

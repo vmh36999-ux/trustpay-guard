@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
@@ -46,11 +46,8 @@ export async function POST(req: Request) {
 
   try {
     user = await getUser(req);
-  } catch (error) {
-    console.error(
-      "REPORT_AUTH_FAILED",
-      error instanceof Error ? error.message : "Unknown error",
-    );
+  } catch {
+    console.error("REPORT_AUTH_FAILED");
 
     return NextResponse.json(
       { error: "Không thể xác thực người dùng." },
@@ -129,10 +126,7 @@ export async function POST(req: Request) {
     }
 
     if (error) {
-      console.error("REPORT_INSERT_FAILED", {
-        code: error.code,
-        message: error.message,
-      });
+      console.error("REPORT_INSERT_FAILED");
 
       return NextResponse.json(
         { error: "Không lưu được báo cáo" },
@@ -141,11 +135,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ ok: true });
-  } catch (error) {
-    console.error(
-      "REPORT_INSERT_UNEXPECTED_ERROR",
-      error instanceof Error ? error.message : "Unknown error",
-    );
+  } catch {
+    console.error("REPORT_INSERT_UNEXPECTED_ERROR");
 
     return NextResponse.json(
       { error: "Dịch vụ lưu báo cáo hiện không khả dụng." },
