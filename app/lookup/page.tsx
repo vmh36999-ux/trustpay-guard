@@ -1,7 +1,8 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import ResultCard from "@/components/ResultCard";
+import PageHeader from "@/components/PageHeader";
 import { useAnalyze } from "@/lib/useAnalyze";
 import { authHeader } from "@/lib/supabase/browser";
 
@@ -11,75 +12,46 @@ type Extra = {
 };
 
 export default function LookupPage() {
-  const [type, setType] = useState<
-    "account" | "phone" | "url"
-  >("account");
-
+  const [type, setType] = useState<"account" | "phone" | "url">("account");
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
-  const [msgType, setMsgType] = useState<
-    "success" | "error" | null
-  >(null);
+  const [msgType, setMsgType] = useState<"success" | "error" | null>(null);
   const [reporting, setReporting] = useState(false);
-
-  const { loading, error, data, run } =
-    useAnalyze<Extra>("/api/lookup");
+  const { loading, error, data, run, reset } = useAnalyze<Extra>("/api/lookup");
 
   async function lookup() {
     setMsg(null);
     setMsgType(null);
-
-    await run({
-      type,
-      value: value.trim(),
-    });
+    await run({ type, value: value.trim() });
   }
 
   async function report() {
     if (reporting || !data) return;
-
     setMsg(null);
     setMsgType(null);
     setReporting(true);
-
     try {
       const res = await fetch("/api/report", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(await authHeader()),
-        },
+        headers: { "Content-Type": "application/json", ...(await authHeader()) },
         body: JSON.stringify({
           type,
           value: value.trim(),
           scam_type: data.result.scam_type ?? "other",
         }),
       });
-
       const j = await res.json().catch(() => ({}));
-
       if (!res.ok) {
-        setMsg(
-          j.error ?? `Không báo cáo được (HTTP ${res.status})`,
-        );
+        setMsg(j.error ?? `Không báo cáo được (HTTP ${res.status})`);
         setMsgType("error");
         return;
       }
-
       setMsg("Cảm ơn bạn đã báo cáo!");
       setMsgType("success");
-
-      // Tra cứu lại để cập nhật số lượng reporter
-      // và thời điểm báo cáo mới nhất.
-      await run({
-        type,
-        value: value.trim(),
-      });
+      await run({ type, value: value.trim() });
     } catch {
       console.warn("REPORT_REQUEST_FAILED");
-      setMsg(
-        "Không thể kết nối dịch vụ báo cáo. Vui lòng thử lại.",
-      );
+      setMsg("Không thể kết nối dịch vụ báo cáo. Vui lòng thử lại.");
       setMsgType("error");
     } finally {
       setReporting(false);
@@ -88,110 +60,90 @@ export default function LookupPage() {
 
   const lastReportedLabel = data?.lastReported
     ? new Date(data.lastReported).toLocaleString("vi-VN", {
-      timeZone: "Asia/Ho_Chi_Minh",
-      dateStyle: "medium",
-      timeStyle: "short",
-    })
+        timeZone: "Asia/Ho_Chi_Minh",
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
     : null;
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">
-        Tra số tài khoản / SĐT / link
-      </h1>
-
-      <select
-        className="input"
-        value={type}
-        onChange={(e) => {
-          setType(e.target.value as typeof type);
-          setMsg(null);
-          setMsgType(null);
-        }}
-      >
-        <option value="account">Số tài khoản</option>
-        <option value="phone">Số điện thoại</option>
-        <option value="url">Đường link / tên miền</option>
-      </select>
-
-      <input
-        className="input"
-        placeholder="Nhập giá trị cần tra…"
-        value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
-          setMsg(null);
-          setMsgType(null);
-        }}
+    <div className="page-shell page-shell-narrow">
+      <PageHeader
+        eyebrow="DỮ LIỆU CỘNG ĐỒNG"
+        title="Tra cứu thông tin đáng ngờ"
+        description="Kiểm tra số tài khoản, số điện thoại hoặc đường link đã có báo cáo trong dữ liệu cộng đồng."
       />
 
-      <button
-        className="btn-primary w-full"
-        disabled={loading || value.trim().length < 3}
-        onClick={lookup}
-      >
-        {loading ? "Đang tra…" : "Tra cứu"}
-      </button>
+      <section className="card space-y-4" aria-labelledby="lookup-form-title">
+        <h2 id="lookup-form-title" className="section-title">Nhập thông tin cần tra cứu</h2>
 
-      {error && (
-        <p className="rounded-xl bg-danger-bg p-3 text-danger">
-          {error}
-        </p>
-      )}
+        <div>
+          <label htmlFor="lookup-type" className="field-label">Loại thông tin</label>
+          <select
+            id="lookup-type"
+            className="input"
+            value={type}
+            disabled={loading}
+            onChange={(e) => {
+              reset();
+              setType(e.target.value as typeof type);
+              setMsg(null);
+              setMsgType(null);
+            }}
+          >
+            <option value="account">Số tài khoản ngân hàng</option>
+            <option value="phone">Số điện thoại</option>
+            <option value="url">Đường link hoặc tên miền</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="lookup-value" className="field-label">Thông tin cần kiểm tra</label>
+          <input
+            id="lookup-value"
+            className="input"
+            type="text"
+            inputMode={type === "account" || type === "phone" ? "numeric" : "url"}
+            autoComplete="off"
+            placeholder={type === "account" ? "Nhập số tài khoản" : type === "phone" ? "Nhập số điện thoại" : "Nhập đường link hoặc tên miền"}
+            value={value}
+            disabled={loading}
+            onChange={(e) => { reset(); setValue(e.target.value); setMsg(null); setMsgType(null); }}
+          />
+          <p className="helper-text">Chỉ nhập thông tin cần thiết. Không nhập OTP, mật khẩu hoặc thông tin đăng nhập.</p>
+        </div>
+
+        <button type="button" className="btn-primary w-full" disabled={loading || value.trim().length < 3} onClick={lookup}>
+          {loading ? "Đang tra cứu…" : "Tra cứu thông tin"}
+        </button>
+        {error && <p role="alert" className="alert alert-danger">{error}</p>}
+      </section>
 
       {data && (
-        <>
-          <div className="card space-y-2">
-            <p className="text-lg">
-              Số người đã báo cáo:{" "}
-              <b>{data.reporters}</b>
-            </p>
-
+        <div className="mt-6 space-y-4" aria-live="polite">
+          <section className="card space-y-2" aria-labelledby="community-count-title">
+            <h2 id="community-count-title" className="section-title">Thông tin từ cộng đồng</h2>
+            <p className="text-2xl font-extrabold tabular-nums">{data.reporters} lượt báo cáo</p>
             {data.reporters === 0 ? (
-              <p className="text-sm text-amber-700">
-                Chưa có báo cáo nào được ghi nhận.
-                Điều này không đồng nghĩa đối tượng an toàn.
-              </p>
-            ) : (
-              <>
-                {lastReportedLabel && (
-                  <p className="text-sm text-slate-600">
-                    Báo cáo gần nhất: {lastReportedLabel}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
+              <p className="alert alert-warning">Chưa có báo cáo nào được ghi nhận. Điều này không đồng nghĩa đối tượng an toàn.</p>
+            ) : lastReportedLabel ? (
+              <p className="text-sm text-slate-600">Báo cáo gần nhất: {lastReportedLabel}</p>
+            ) : null}
+          </section>
 
-          <ResultCard
-            r={data.result}
-            aiFailed={data.aiFailed}
-          />
+          <ResultCard r={data.result} aiFailed={data.aiFailed} />
 
-          <button
-            className="btn-ghost"
-            disabled={reporting || loading}
-            onClick={report}
-          >
-            {reporting
-              ? "Đang gửi báo cáo…"
-              : "🚩 Báo cáo đối tượng này"}
-          </button>
-
-          {msg && (
-            <p
-              role="status"
-              aria-live="polite"
-              className={
-                msgType === "success"
-                  ? "rounded-xl bg-green-100 p-3 text-green-800"
-                  : "rounded-xl bg-danger-bg p-3 text-danger"
-              }
-            >
-              {msg}
-            </p>
-          )}
-        </>
+          <section className="card space-y-3">
+            <div>
+              <h2 className="font-bold text-slate-900">Đóng góp thông tin cộng đồng</h2>
+              <p className="helper-text">Chỉ báo cáo khi bạn có căn cứ hợp lý cho rằng thông tin này liên quan đến lừa đảo.</p>
+            </div>
+            <button className="btn-ghost w-full" disabled={reporting || loading} onClick={report}>
+              {reporting ? "Đang gửi báo cáo…" : "Báo cáo thông tin này"}
+            </button>
+            {msg && <p role="status" className={`alert ${msgType === "success" ? "alert-success" : "alert-danger"}`}>{msg}</p>}
+          </section>
+        </div>
       )}
     </div>
   );

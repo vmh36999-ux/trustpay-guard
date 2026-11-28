@@ -1,17 +1,35 @@
 import type { RiskLevel } from "@/lib/ai/schema";
 
-const MAP: Record<RiskLevel, { icon: string; label: string; cls: string }> = {
-  safe: { icon: "🟢", label: "An toàn", cls: "bg-safe-bg text-safe border-safe" },
-  suspicious: { icon: "🟡", label: "Nghi ngờ", cls: "bg-warn-bg text-warn border-warn" },
-  dangerous: { icon: "🔴", label: "Nguy hiểm", cls: "bg-danger-bg text-danger border-danger" },
+const MAP: Record<RiskLevel, { icon: string; label: string; cls: string; advice: string }> = {
+  safe: {
+    icon: "✓",
+    label: "An toàn",
+    cls: "risk-safe",
+    advice: "Vẫn cần xác minh qua kênh chính thức trước khi giao dịch.",
+  },
+  suspicious: {
+    icon: "!",
+    label: "Nghi ngờ",
+    cls: "risk-warning",
+    advice: "Tạm dừng thao tác và kiểm tra kỹ thông tin.",
+  },
+  dangerous: {
+    icon: "×",
+    label: "Nguy hiểm",
+    cls: "risk-danger",
+    advice: "Không chuyển tiền, không mở link và không cung cấp thông tin.",
+  },
 };
 
 export default function RiskBadge({ level }: { level: RiskLevel }) {
-  const m = MAP[level];
+  const item = MAP[level];
   return (
-    <div className={`flex items-center gap-3 rounded-2xl border-2 p-4 text-2xl font-bold ${m.cls}`} role="status">
-      <span aria-hidden>{m.icon}</span>
-      <span>{m.label}</span>
+    <div className={`risk-panel ${item.cls}`} role="status">
+      <span className="risk-icon" aria-hidden="true">{item.icon}</span>
+      <span className="min-w-0">
+        <span className="block text-lg font-extrabold">{item.label}</span>
+        <span className="mt-1 block text-sm font-medium">{item.advice}</span>
+      </span>
     </div>
   );
 }

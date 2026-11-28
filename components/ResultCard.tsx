@@ -161,7 +161,7 @@ export default function ResultCard({
   ].join(". ");
 
   return (
-    <section className="space-y-4" aria-live="polite">
+    <section className="space-y-4" aria-label="Kết quả phân tích">
       {aiFailed && (
         <p className="rounded-xl bg-warn-bg p-3 text-warn">
           {billMode
@@ -173,7 +173,7 @@ export default function ResultCard({
       {/* Mức độ rủi ro */}
       <RiskBadge level={r.risk_level} />
 
-      <h2 className="text-xl font-bold">
+      <h2 className="text-2xl font-extrabold">
         {r.headline}
       </h2>
 
@@ -191,7 +191,7 @@ export default function ResultCard({
       </div>
 
       {/* Hành động */}
-      <div className="card space-y-2 border-blue-300">
+      <div className="card space-y-3 border-blue-300">
         <h3 className="text-lg font-bold">
           Việc nên làm ngay
         </h3>
@@ -230,7 +230,7 @@ export default function ResultCard({
           Tin nhắn gửi người thân
         </h3>
 
-        <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 select-all">
+        <p className="whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-4 select-all">
           {r.share_message}
         </p>
 
@@ -245,7 +245,7 @@ export default function ResultCard({
       </div>
 
       {/* Các công cụ */}
-      <div className="flex flex-wrap gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
         <SpeakButton text={speakText} />
 
         <button
