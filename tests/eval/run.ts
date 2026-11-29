@@ -21,9 +21,10 @@ type Result = {
   expected: Risk;
   rawRisk: Risk | "ERROR";
   finalRisk: Risk | "ERROR";
+  ragReferences: number;
+  ragReferenceSlugs: string[];
   error?: string;
 };
-
 const LEVELS: Risk[] = ["safe", "suspicious", "dangerous"];
 
 // UPDATED: Khoảng nghỉ mặc định giữa hai request (15 giây).
@@ -233,11 +234,20 @@ async function main() {
       let finalRisk: Risk | "ERROR" = "ERROR";
       let errorMessage: string | undefined;
 
+      let ragReferences = 0;
+      let ragReferenceSlugs: string[] = [];
+
       try {
         const raw = await analyze({
           kind: "text",
           text: maskSensitive(item.input),
           signals: signals.map((signal) => signal.text),
+
+          // Capture actual retrieval results for this sample.
+          onRagRetrieved: (metadata) => {
+            ragReferences = metadata.count;
+            ragReferenceSlugs = metadata.slugs;
+          },
         });
 
         rawRisk = raw.risk_level;
@@ -250,12 +260,20 @@ async function main() {
         finalRisk = final.risk_level;
 
         if (verbose) {
-          console.log("\n", {
+          console.log("\n===== AI OUTPUT =====");
+
+          console.log({
             id: item.id,
             rawRisk,
             finalRisk,
+            headline: final.headline,
             reasons: final.reasons,
             actions: final.actions,
+            evidence_used: final.evidence_used,
+            limitations: final.limitations,
+            share_message: final.share_message,
+            ragReferences,
+            ragReferenceSlugs,
           });
         }
       } catch (error) {
@@ -278,6 +296,8 @@ async function main() {
         expected: item.expected,
         rawRisk,
         finalRisk,
+        ragReferences,
+        ragReferenceSlugs,
         error: errorMessage,
       };
 
@@ -285,7 +305,8 @@ async function main() {
 
       console.log(
         `${item.id}\texpected=${item.expected}` +
-        `\traw=${rawRisk}\tfinal=${finalRisk}`
+        `\traw=${rawRisk}\tfinal=${finalRisk}` +
+        `\tragRefs=${ragReferences}`,
       );
 
       // UPDATED: Nếu không gặp 429, dùng khoảng nghỉ mặc định.
@@ -296,6 +317,24 @@ async function main() {
   }
 
   const total = results.length;
+
+  const ragEnabled =
+    process.env.RAG_ENABLED?.trim().toLowerCase() === "true";
+
+  const ragTotalReferences = results.reduce(
+    (sum, result) => sum + result.ragReferences,
+    0,
+  );
+
+  const ragSamplesWithReferences = results.filter(
+    (result) => result.ragReferences > 0,
+  ).length;
+
+  console.log(`RAG enabled: ${ragEnabled}`);
+  console.log(`RAG total references: ${ragTotalReferences}`);
+  console.log(
+    `Samples with RAG references: ${ragSamplesWithReferences}/${total}`,
+  );
 
   const errors = results.filter(
     (result) =>
@@ -368,6 +407,9 @@ async function main() {
         generatedAt: new Date().toISOString(),
         total,
         repeat,
+        ragEnabled,
+        ragTotalReferences,
+        ragSamplesWithReferences,
         rawCorrect,
         finalCorrect,
         falsePositives,

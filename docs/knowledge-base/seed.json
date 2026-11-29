@@ -1,0 +1,90 @@
+[
+    {
+        "slug": "otp-sharing-request",
+        "title": "Yêu cầu người khác cung cấp mã OTP",
+        "content": "Mã OTP là mã xác thực dùng một lần. Người dùng không nên đọc, gửi, chuyển tiếp hoặc chia sẻ OTP cho người gọi hay người nhắn tin, kể cả người tự xưng là nhân viên ngân hàng, công an hoặc bộ phận hỗ trợ. Cần phân biệt việc người dùng tự nhập mã trong ứng dụng họ chủ động mở với việc người khác yêu cầu họ cung cấp mã. Hành vi yêu cầu tiết lộ OTP cho người khác là dấu hiệu nguy hiểm. Không đưa mã OTP thực tế vào nội dung cảnh báo.",
+        "category": "otp_safety",
+        "source_name": "TrustPay Guard - tài liệu nội bộ",
+        "source_url": null,
+        "verified_at": null,
+        "trust_level": "internal",
+        "status": "published"
+    },
+    {
+        "slug": "unexpected-otp",
+        "title": "Bất ngờ nhận được mã OTP",
+        "content": "Việc bất ngờ nhận OTP khi người dùng không thực hiện đăng nhập hoặc giao dịch không tự nó chứng minh đã xảy ra lừa đảo hay giao dịch thành công. Người dùng không chia sẻ mã cho bất kỳ ai, không bấm liên kết trong tin nhắn đáng ngờ và nên tự mở ứng dụng hoặc kênh chính thức để kiểm tra hoạt động tài khoản. Nếu có hoạt động không nhận ra, liên hệ đơn vị cung cấp dịch vụ qua thông tin liên hệ lấy từ kênh chính thức.",
+        "category": "otp_safety",
+        "source_name": "TrustPay Guard - tài liệu nội bộ",
+        "source_url": null,
+        "verified_at": null,
+        "trust_level": "internal",
+        "status": "published"
+    },
+    {
+        "slug": "bank-impersonation",
+        "title": "Dấu hiệu giả danh nhân viên ngân hàng",
+        "content": "Đối tượng có thể tự xưng là nhân viên ngân hàng hoặc bộ phận bảo mật để yêu cầu OTP, mật khẩu, thông tin đăng nhập, cài ứng dụng điều khiển từ xa hoặc chuyển tiền sang tài khoản khác. Không xác minh danh tính chỉ dựa vào tên hiển thị, ảnh đại diện hoặc lời giới thiệu của người gọi. Không cung cấp thông tin xác thực và không cài ứng dụng theo hướng dẫn từ người lạ. Hãy chủ động gọi số liên hệ lấy từ ứng dụng hoặc website chính thức do người dùng tự truy cập.",
+        "category": "impersonation",
+        "source_name": "TrustPay Guard - tài liệu nội bộ",
+        "source_url": null,
+        "verified_at": null,
+        "trust_level": "internal",
+        "status": "published"
+    },
+    {
+        "slug": "phishing-link-brand-impersonation",
+        "title": "Liên kết giả mạo thương hiệu",
+        "content": "Trang web giả mạo có thể sử dụng tên thương hiệu gần giống tên thật, thêm ký tự, thay đổi dấu gạch, dùng tên miền phụ gây nhầm lẫn hoặc liên kết rút gọn. Người dùng cần kiểm tra chính xác tên miền trước khi nhập thông tin. HTTPS không chứng minh website là website chính thức. Không đăng nhập, cung cấp OTP hoặc thông tin ngân hàng qua liên kết không rõ nguồn. Chỉ dựa vào độ tương đồng ngữ nghĩa giữa nội dung và tài liệu tham khảo thì không thể kết luận một tên miền cụ thể là lừa đảo.",
+        "category": "phishing",
+        "source_name": "TrustPay Guard - tài liệu nội bộ",
+        "source_url": null,
+        "verified_at": null,
+        "trust_level": "internal",
+        "status": "published"
+    },
+    {
+        "slug": "fake-payment-receipt",
+        "title": "Ảnh biên nhận chuyển khoản không chứng minh đã nhận tiền",
+        "content": "Ảnh chụp biên nhận hoặc màn hình thông báo chuyển khoản không đủ để người bán xác nhận tiền đã vào tài khoản. Ảnh có thể bị chỉnh sửa, giao dịch có thể đang chờ xử lý hoặc OCR có thể đọc sai nội dung. Người bán nên tự mở ứng dụng ngân hàng của mình để kiểm tra số dư và lịch sử giao dịch. Không giao hàng, hoàn tiền hoặc cung cấp dịch vụ chỉ dựa trên ảnh do người mua gửi. Kết quả OCR thiếu trường không tự động chứng minh biên nhận là giả.",
+        "category": "fake_payment",
+        "source_name": "TrustPay Guard - tài liệu nội bộ",
+        "source_url": null,
+        "verified_at": null,
+        "trust_level": "internal",
+        "status": "published"
+    },
+    {
+        "slug": "refund-fee-request",
+        "title": "Yêu cầu nộp phí để nhận tiền hoàn trả",
+        "content": "Cần cảnh giác khi một người hoặc trang web yêu cầu chuyển thêm tiền, đóng phí xác minh hoặc cung cấp OTP để nhận tiền hoàn trả. Không chuyển thêm tiền chỉ dựa trên lời hứa hoàn tiền. Người dùng nên tự liên hệ đơn vị bán hàng, ngân hàng hoặc nền tảng qua ứng dụng và thông tin liên hệ chính thức mà họ chủ động truy cập. Cần phân tích ngữ cảnh và bằng chứng cụ thể, không kết luận nguy hiểm chỉ vì nội dung có nhắc đến hoàn tiền.",
+        "category": "fake_payment",
+        "source_name": "TrustPay Guard - tài liệu nội bộ",
+        "source_url": null,
+        "verified_at": null,
+        "trust_level": "internal",
+        "status": "published"
+    },
+    {
+        "slug": "job-recruitment-upfront-fee",
+        "title": "Dấu hiệu lừa đảo tuyển dụng yêu cầu đóng tiền trước",
+        "content": "Một số tin tuyển dụng đáng ngờ yêu cầu ứng viên nộp phí hồ sơ, phí giữ chỗ, tiền mua thiết bị, phí đào tạo hoặc tiền đặt cọc vào tài khoản cá nhân trước khi được nhận việc. Đây là dấu hiệu cần kiểm tra nhưng không nên kết luận chỉ từ một chi tiết đơn lẻ. Ứng viên nên xác minh tên pháp nhân, địa chỉ, website và thông tin tuyển dụng qua kênh độc lập; đọc kỹ hợp đồng và không chuyển tiền khi chưa rõ mục đích, đơn vị nhận và điều kiện hoàn trả.",
+        "category": "job_scam",
+        "source_name": "TrustPay Guard - tài liệu nội bộ",
+        "source_url": null,
+        "verified_at": null,
+        "trust_level": "internal",
+        "status": "published"
+    },
+    {
+        "slug": "investment-guaranteed-profit",
+        "title": "Dấu hiệu rủi ro cao trong lời mời đầu tư cam kết lợi nhuận",
+        "content": "Cần đặc biệt cảnh giác với lời mời tham gia nhóm VIP hoặc nhóm đầu tư kín, quảng cáo lợi nhuận cố định rất cao hoặc cam kết chắc chắn, đồng thời yêu cầu người tham gia nạp một khoản tiền tối thiểu trước khi đầu tư. Sự kết hợp giữa lời hứa lợi nhuận bất thường, cam kết lợi nhuận theo tháng và yêu cầu chuyển tiền trước là tổ hợp dấu hiệu rủi ro cao, có thể liên quan đến mô hình đầu tư lừa đảo. Ví dụ, lời mời cam kết lợi nhuận 30% mỗi tháng và yêu cầu nạp tối thiểu để tham gia cần được đánh giá nghiêm trọng, không nên xem chỉ là một quảng cáo đầu tư thông thường. Phải phân biệt giữa dấu hiệu rủi ro mạnh và kết luận pháp lý đã được xác minh. Không khẳng định tổ chức cụ thể phạm pháp khi chưa có bằng chứng xác minh độc lập. Người dùng không nên chuyển tiền chỉ dựa trên lời hứa lợi nhuận, ảnh chụp lợi nhuận hoặc lời giới thiệu trong nhóm trò chuyện. Cần kiểm tra độc lập đơn vị cung cấp, điều kiện đầu tư, rủi ro và khả năng rút tiền trước khi quyết định.",
+        "category": "investment_scam",
+        "source_name": "TrustPay Guard - tài liệu nội bộ",
+        "source_url": null,
+        "verified_at": null,
+        "trust_level": "internal",
+        "status": "published"
+    }
+]
