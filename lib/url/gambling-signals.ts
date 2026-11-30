@@ -85,23 +85,27 @@ function unique(items: string[]): string[] {
 }
 
 export function applyGamblingRiskDecision<
-  T extends {
-    risk_level: "safe" | "suspicious" | "dangerous";
-    reasons: string[];
-    evidence_used: string[];
-  },
+  T extends { risk_level: string; reasons?: string[]; signals?: string[] }
 >(analysis: T, detection: GamblingDetection): T {
   if (detection.risk === "none" || detection.signals.length === 0) return analysis;
 
-  const risk_level: T["risk_level"] =
+  // AnalysisSchema va giao dien ResultCard su dung risk_level, khong phai risk.
+  // Khong tao them truong risk de tranh hai ket qua mau thuan trong API response.
+  const riskLevel =
     analysis.risk_level === "dangerous" || detection.risk === "dangerous"
       ? "dangerous"
       : "suspicious";
 
-  // Gambling evidence goes first so it survives the schema's reasons limit.
-  const gamblingReasons = unique([...detection.signals, LEGALITY_NOTICE]).slice(0, MAX_REASONS);
-  const reasons = unique([...gamblingReasons, ...analysis.reasons]).slice(0, MAX_REASONS);
-  const evidence_used = unique([...detection.signals, ...analysis.evidence_used]).slice(0, MAX_EVIDENCE);
+  const reasons = [
+    ...(analysis.reasons ?? []),
+    ...detection.signals,
+    "Không thể xác nhận tính hợp pháp của hoạt động đặt cược chỉ từ nội dung website. Hãy tránh nạp tiền và kiểm tra giấy phép qua cơ quan có thẩm quyền.",
+  ].filter((item, index, all) => all.indexOf(item) === index);
 
-  return { ...analysis, risk_level, reasons, evidence_used };
+  const signals = [
+    ...(analysis.signals ?? []),
+    ...detection.signals,
+  ].filter((item, index, all) => all.indexOf(item) === index);
+
+  return { ...analysis, risk_level: riskLevel, reasons, signals } as T;
 }

@@ -13,7 +13,12 @@ import { routeRagCategory } from "./routing";
 const DEFAULT_THRESHOLD = 0.62;
 const DEFAULT_MATCH_COUNT = 4;
 const MAX_QUERY_LENGTH = 6_000;
+
+// Timeout riêng cho truy vấn Supabase.
 const REQUEST_TIMEOUT_MS = 7_000;
+
+// Tổng ngân sách thời gian cho toàn bộ quá trình RAG.
+const TOTAL_TIMEOUT_MS = 12_000;
 
 const RAG_CATEGORIES: RagCategory[] = [
     "job_scam",
@@ -148,14 +153,31 @@ export async function retrieveKnowledge(
     let rpcTimeout: ReturnType<typeof setTimeout> | undefined;
 
     try {
+        // Bắt đầu tính deadline tổng trước khi gọi embedding.
+        const deadlineAt = Date.now() + TOTAL_TIMEOUT_MS;
+
         // 1. Convert query into a 768-dimensional vector.
         const embedding = await embedQuery(query);
-        // Start the Supabase timeout only after embedding completes.
+
+        // Tính thời gian còn lại sau khi embedding hoàn tất.
+        const remainingMs = deadlineAt - Date.now();
+
+        if (remainingMs <= 0) {
+            console.warn("[RAG_RETRIEVAL_SKIPPED] TOTAL_TIMEOUT");
+            return [];
+        }
+
+        // 2. Chỉ dành thời gian còn lại cho truy vấn Supabase.
+        const rpcTimeoutMs = Math.min(
+            REQUEST_TIMEOUT_MS,
+            remainingMs,
+        );
+
         const rpcController = new AbortController();
 
         rpcTimeout = setTimeout(
             () => rpcController.abort(),
-            REQUEST_TIMEOUT_MS,
+            rpcTimeoutMs,
         );
         // 3. Search published knowledge documents in Supabase.
         const response = await fetch(
