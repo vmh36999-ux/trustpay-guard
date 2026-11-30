@@ -16,6 +16,20 @@ function getOllamaBaseUrl(): string {
     ).replace(/\/+$/, "");
 }
 
+function getOllamaHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+    };
+
+    const token = process.env.OLLAMA_GATEWAY_TOKEN?.trim();
+
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
+    return headers;
+}
+
 function getEmbeddingModel(): string {
     return (
         process.env.OLLAMA_EMBED_MODEL?.trim() ||
@@ -44,9 +58,7 @@ export async function embedText(
             `${getOllamaBaseUrl()}/api/embed`,
             {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: getOllamaHeaders(),
                 body: JSON.stringify({
                     model: getEmbeddingModel(),
                     input: text,

@@ -74,6 +74,20 @@ function baseUrl(): string {
   return value.replace(/\/+$/, "");
 }
 
+function ollamaHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+
+  const token = process.env.OLLAMA_GATEWAY_TOKEN?.trim();
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  return headers;
+}
+
 function model(): string {
   return process.env.OLLAMA_MODEL?.trim() || "qwen3:1.7b";
 }
@@ -136,9 +150,7 @@ async function requestOllama(
   try {
     const response = await fetch(`${baseUrl()}/api/chat`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: ollamaHeaders(),
       signal: controller.signal,
 
       body: JSON.stringify({
