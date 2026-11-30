@@ -74,6 +74,16 @@ export function detectGamblingSignals(input: string): GamblingDetection {
  * Applies the deterministic gambling signal after the AI/pipeline decision.
  * It never downgrades an existing dangerous result.
  */
+const LEGALITY_NOTICE =
+  "Không thể xác nhận tính hợp pháp của hoạt động đặt cược chỉ từ nội dung website. Hãy tránh nạp tiền và kiểm tra giấy phép qua cơ quan có thẩm quyền.";
+
+const MAX_REASONS = 5;
+const MAX_EVIDENCE = 10;
+
+function unique(items: string[]): string[] {
+  return [...new Set(items)];
+}
+
 export function applyGamblingRiskDecision<
   T extends { risk_level: string; reasons?: string[]; signals?: string[] }
 >(analysis: T, detection: GamblingDetection): T {
