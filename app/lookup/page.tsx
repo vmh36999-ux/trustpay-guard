@@ -2,20 +2,11 @@
 
 import { useState } from "react";
 import ResultCard from "@/components/ResultCard";
-import WebsiteFetchNotice from "@/components/WebsiteFetchNotice";
+import WebsiteFetchNotice, { type WebsiteFetchInfo } from "@/components/WebsiteFetchNotice";
 import PageHeader from "@/components/PageHeader";
 import { useAnalyze } from "@/lib/useAnalyze";
 import { authHeader } from "@/lib/supabase/browser";
 
-type WebsiteFetchInfo = {
-  status: "fetched" | "not_html" | "blocked" | "unavailable" | "too_large" | "http_error";
-  host: string | null;
-  finalHost: string | null;
-  httpStatus: number | null;
-  contentType: string | null;
-  title: string | null;
-  redirects: number;
-};
 
 type Extra = {
   reporters: number;

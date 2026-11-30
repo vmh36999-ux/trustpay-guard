@@ -90,4 +90,18 @@ export const BRANDS: BrandRule[] = [
     domains: ["vnpost.vn"],
     aliases: ["VNPost", "Bưu điện Việt Nam"],
   },
+  // P13.1 official domain allowlist: keep entries at registrable-domain level.
+  {
+    name: "Facebook",
+    domains: ["facebook.com"],
+    aliases: ["Meta"],
+  },
+  {
+    name: "Google",
+    domains: ["google.com"],
+  },
+  {
+    name: "Microsoft",
+    domains: ["microsoft.com"],
+  },
 ];
