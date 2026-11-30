@@ -11,10 +11,16 @@ import {
 import type { Analysis } from "@/lib/ai/schema";
 import type { Signal } from "@/lib/rules/text";
 
+import {
+    MAX_BILL_MULTIPART_REQUEST_BYTES,
+    MAX_BILL_JSON_REQUEST_BYTES,
+} from "@/lib/imageLimits";
+
 const mocks = vi.hoisted(() => ({
     rateLimit: vi.fn(),
     clientKey: vi.fn(),
     sniffImageType: vi.fn(),
+    sniffImageBytes: vi.fn(),
     runPipeline: vi.fn(),
     pipelineOutput: null as unknown,
 }));
@@ -26,10 +32,21 @@ vi.mock("@/lib/ratelimit", () => ({
 
 vi.mock("@/lib/image", () => ({
     sniffImageType: mocks.sniffImageType,
+    sniffImageBytes: mocks.sniffImageBytes,
 }));
 
 vi.mock("@/lib/pipeline", () => ({
     runPipeline: mocks.runPipeline,
+}));
+
+// Mock ELA để API test không phải nạp sharp
+// hoặc thực thi module server-only.
+vi.mock("@/lib/rules/image-ela", () => ({
+    analyzeJpegEla: vi.fn().mockResolvedValue({
+        status: "measured",
+        message: "ELA mock result for API test.",
+        metrics: null,
+    }),
 }));
 
 import { POST } from "@/app/api/bill/route";
@@ -37,6 +54,11 @@ import { POST } from "@/app/api/bill/route";
 const VALID_BASE64 = "A".repeat(120);
 
 type BillExtracted = NonNullable<Analysis["extracted"]>;
+
+type OriginalImage = {
+    bytes: Uint8Array;
+    mediaType: "image/jpeg" | "image/png" | "image/webp";
+};
 
 function makeExtracted(
     overrides: Partial<BillExtracted> = {},
@@ -113,12 +135,67 @@ function makeRequest(body: string): Request {
     });
 }
 
+/**
+ * Tạo multipart request có ảnh gốc.
+ */
+function makeMultipartRequest(
+    originalBytes: Uint8Array,
+): Request {
+    const formData = new FormData();
+
+    formData.set("imageBase64", VALID_BASE64);
+
+    const blob = new Blob(
+        [Buffer.from(originalBytes)],
+        { type: "image/jpeg" },
+    );
+
+    formData.set(
+        "originalImage",
+        blob,
+        "original-image",
+    );
+
+    return new Request("http://localhost/api/bill", {
+        method: "POST",
+        body: formData,
+    });
+}
+
+/**
+ * JPEG tối thiểu có:
+ * SOI + SOF0 + SOS + scan data + EOI.
+ *
+ * Dùng để test parser mà không cần ảnh thật.
+ */
+function makeMinimalJpeg(): Uint8Array {
+    return new Uint8Array([
+        // SOI
+        0xff, 0xd8,
+
+        // SOF0: 1x1 pixel, 1 component
+        0xff, 0xc0, 0x00, 0x0b,
+        0x08, 0x00, 0x01,
+        0x00, 0x01,
+        0x01, 0x01, 0x11, 0x00,
+
+        // SOS
+        0xff, 0xda, 0x00, 0x08,
+        0x01, 0x01, 0x00, 0x00, 0x3f, 0x00,
+
+        // Scan data + EOI
+        0x11, 0xff, 0xd9,
+    ]);
+}
+
 beforeEach(() => {
     vi.clearAllMocks();
 
     mocks.clientKey.mockReturnValue("bill:test-ip");
     mocks.rateLimit.mockResolvedValue(true);
+
     mocks.sniffImageType.mockReturnValue("image/jpeg");
+    mocks.sniffImageBytes.mockReturnValue("image/jpeg");
 
     mocks.pipelineOutput = {
         result: makeAnalysis(),
@@ -127,21 +204,37 @@ beforeEach(() => {
 
     mocks.runPipeline.mockImplementation(
         async (input: {
+            originalImage?: OriginalImage;
+
             finalizeResult?: (
                 result: Analysis,
-            ) => {
-                result: Analysis;
-                signals?: Signal[];
-            };
+                context: {
+                    ocrText?: string;
+                    originalImage?: OriginalImage;
+                },
+            ) =>
+                | {
+                    result: Analysis;
+                    signals?: Signal[];
+                }
+                | Promise<{
+                    result: Analysis;
+                    signals?: Signal[];
+                }>;
         }) => {
             const output = mocks.pipelineOutput as {
                 result: Analysis;
                 aiFailed: boolean;
             };
 
-            // Mô phỏng bước finalize của pipeline thật.
-            const finalized = input.finalizeResult?.(
+            // Mô phỏng pipeline thật:
+            // truyền OCR và ảnh gốc vào finalizer.
+            const finalized = await input.finalizeResult?.(
                 output.result,
+                {
+                    ocrText: undefined,
+                    originalImage: input.originalImage,
+                },
             );
 
             return {
@@ -157,6 +250,10 @@ afterEach(() => {
 });
 
 describe("POST /api/bill", () => {
+    // ==========================================
+    // JSON API CŨ
+    // ==========================================
+
     it("BILL-API-01: trả 400 khi JSON không hợp lệ", async () => {
         const response = await POST(
             makeRequest("{invalid-json"),
@@ -229,6 +326,9 @@ describe("POST /api/bill", () => {
         expect(response.status).toBe(200);
         expect(body.aiFailed).toBe(false);
         expect(body.result.risk_level).toBe("safe");
+
+        expect(body.forensics.status).toBe("unavailable");
+        expect(body.forensics.report).toBeNull();
 
         expect(
             body.result.actions.some(
@@ -306,10 +406,170 @@ describe("POST /api/bill", () => {
         expect(body.aiFailed).toBe(true);
         expect(body.result.risk_level).toBe("suspicious");
 
+        expect(body.forensics.status).toBe("unavailable");
+
         expect(
             body.result.actions.some(
                 (action: string) => action.includes("số dư"),
             ),
         ).toBe(true);
+    });
+
+    // ==========================================
+    // ORIGINAL IMAGE + FORENSICS
+    // ==========================================
+
+    it("BILL-API-08: phân tích ảnh gốc hợp lệ và chuyển vào pipeline", async () => {
+        const originalBytes = makeMinimalJpeg();
+
+        const response = await POST(
+            makeMultipartRequest(originalBytes),
+        );
+
+        expect(response.status).toBe(200);
+
+        const body = await response.json();
+
+        expect(body.forensics.status).toBe("analyzed");
+        expect(body.forensics.report.format).toBe("image/jpeg");
+        expect(body.forensics.report.structureValid).toBe(true);
+        expect(body.forensics.report.validationScope).toBe(
+            "container-only",
+        );
+
+        expect(mocks.sniffImageBytes).toHaveBeenCalled();
+
+        const pipelineInput = mocks.runPipeline.mock.calls[0]?.[0] as {
+            originalImage?: OriginalImage;
+        };
+
+        expect(pipelineInput.originalImage).toBeDefined();
+        expect(pipelineInput.originalImage?.mediaType).toBe("image/jpeg");
+
+        expect(
+            Array.from(pipelineInput.originalImage!.bytes),
+        ).toEqual(Array.from(originalBytes));
+
+        // Forensics không được tự nâng risk_level.
+        expect(body.result.risk_level).toBe("safe");
+    });
+
+    it("BILL-API-09: bỏ qua ảnh gốc sai magic bytes nhưng vẫn chạy OCR", async () => {
+        const invalidBytes = new Uint8Array([
+            0x00, 0x01, 0x02, 0x03,
+            0x04, 0x05, 0x06, 0x07,
+            0x08, 0x09, 0x0a, 0x0b,
+        ]);
+
+        mocks.sniffImageBytes.mockReturnValueOnce(null);
+
+        const response = await POST(
+            makeMultipartRequest(invalidBytes),
+        );
+
+        expect(response.status).toBe(200);
+
+        const body = await response.json();
+
+        expect(body.forensics.status).toBe("unavailable");
+        expect(body.forensics.report).toBeNull();
+
+        expect(mocks.sniffImageBytes).toHaveBeenCalledTimes(1);
+
+        const pipelineInput = mocks.runPipeline.mock.calls[0]?.[0] as {
+            image?: unknown;
+            originalImage?: unknown;
+        };
+
+        expect(pipelineInput.image).toBeDefined();
+        expect(pipelineInput.originalImage).toBeUndefined();
+    });
+
+    it("BILL-API-10: bỏ qua ảnh gốc vượt 2 MB nhưng vẫn chạy OCR", async () => {
+        const oversizedBytes = new Uint8Array(
+            2 * 1024 * 1024 + 1,
+        );
+
+        oversizedBytes.set([
+            0xff, 0xd8, 0xff,
+            0xe0, 0x00, 0x10,
+            0x4a, 0x46, 0x49, 0x46,
+            0x00, 0x01,
+        ]);
+
+        const response = await POST(
+            makeMultipartRequest(oversizedBytes),
+        );
+
+        expect(response.status).toBe(200);
+
+        const body = await response.json();
+
+        expect(body.forensics.status).toBe("unavailable");
+        expect(body.forensics.report).toBeNull();
+
+        expect(mocks.sniffImageBytes).not.toHaveBeenCalled();
+
+        const pipelineInput = mocks.runPipeline.mock.calls[0]?.[0] as {
+            image?: unknown;
+            originalImage?: unknown;
+        };
+
+        expect(pipelineInput.image).toBeDefined();
+        expect(pipelineInput.originalImage).toBeUndefined();
+    });
+
+    // ==========================================
+    // HTTP REQUEST SIZE LIMIT
+    // ==========================================
+
+    it("BILL-API-11: trả 413 khi multipart request vượt 4 MiB", async () => {
+        const oversizedBody = "x".repeat(
+            MAX_BILL_MULTIPART_REQUEST_BYTES + 1,
+        );
+
+        const request = new Request(
+            "http://localhost/api/bill",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "multipart/form-data; boundary=test",
+                },
+                body: oversizedBody,
+            },
+        );
+
+        const response = await POST(request);
+        const body = await response.json();
+
+        expect(response.status).toBe(413);
+        expect(body.error).toContain("vượt giới hạn");
+
+        expect(mocks.sniffImageType).not.toHaveBeenCalled();
+        expect(mocks.sniffImageBytes).not.toHaveBeenCalled();
+        expect(mocks.runPipeline).not.toHaveBeenCalled();
+    });
+
+    it("BILL-API-12: trả 413 khi JSON request vượt giới hạn", async () => {
+        const oversizedBody = " ".repeat(
+            MAX_BILL_JSON_REQUEST_BYTES + 1,
+        );
+
+        const request = new Request(
+            "http://localhost/api/bill",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: oversizedBody,
+            },
+        );
+
+        const response = await POST(request);
+
+        expect(response.status).toBe(413);
+        expect(mocks.sniffImageType).not.toHaveBeenCalled();
+        expect(mocks.runPipeline).not.toHaveBeenCalled();
     });
 });

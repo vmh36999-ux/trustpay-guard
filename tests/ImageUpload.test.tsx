@@ -1,3 +1,4 @@
+
 /**
  * @vitest-environment jsdom
  */
@@ -38,8 +39,7 @@ vi.mock("@/lib/clientImage", async (importOriginal) => {
 
 const createObjectURLMock = vi.fn();
 
-let originalCreateObjectURL:
-    PropertyDescriptor | undefined;
+let originalCreateObjectURL: PropertyDescriptor | undefined;
 
 function makeFile(
     name = "payment.png",
@@ -120,6 +120,7 @@ describe("ImageUpload", () => {
         );
 
         const onReady = vi.fn();
+        const file = makeFile();
 
         const { container } = render(
             <ImageUpload onReady={onReady} />,
@@ -129,19 +130,24 @@ describe("ImageUpload", () => {
 
         fireEvent.change(input, {
             target: {
-                files: [makeFile()],
+                files: [file],
             },
         });
 
+        // Chờ compressImage hoàn tất và callback được gọi.
         await waitFor(() => {
             expect(onReady).toHaveBeenCalledWith(
                 "compressed-base64-data",
                 "blob:preview",
+                file,
             );
         });
 
         expect(compressImageMock).toHaveBeenCalledTimes(1);
+        expect(compressImageMock).toHaveBeenCalledWith(file);
+
         expect(createObjectURLMock).toHaveBeenCalledTimes(1);
+        expect(createObjectURLMock).toHaveBeenCalledWith(file);
 
         // Cho phép chọn lại chính file vừa chọn.
         expect(input.value).toBe("");
@@ -210,22 +216,26 @@ describe("ImageUpload", () => {
             },
         });
 
+        // Lỗi generic được component chuyển thành thông báo dễ hiểu.
         await waitFor(() => {
             expect(onError).toHaveBeenCalledWith(
                 "Không đọc được ảnh. Hãy thử ảnh khác.",
             );
         });
 
+        expect(compressImageMock).toHaveBeenCalledTimes(1);
         expect(onReady).not.toHaveBeenCalled();
         expect(createObjectURLMock).not.toHaveBeenCalled();
     });
 
     it("không xử lý file khi component bị disabled", () => {
         const onReady = vi.fn();
+        const onError = vi.fn();
 
         const { container } = render(
             <ImageUpload
                 onReady={onReady}
+                onError={onError}
                 disabled
             />,
         );
@@ -235,5 +245,6 @@ describe("ImageUpload", () => {
         expect(input.disabled).toBe(true);
         expect(compressImageMock).not.toHaveBeenCalled();
         expect(onReady).not.toHaveBeenCalled();
+        expect(onError).not.toHaveBeenCalled();
     });
 });

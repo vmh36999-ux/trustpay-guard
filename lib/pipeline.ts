@@ -8,6 +8,7 @@ import { saveScan } from "@/lib/scans";
 import type { Analysis } from "@/lib/ai/schema";
 import type { Signal } from "@/lib/rules/text";
 import { withTimeout } from "@/lib/async";
+import type { ImgType } from "@/lib/image";
 
 const OCR_MAX_CHARS = 6000;
 
@@ -16,10 +17,31 @@ type PipelineFinalization = {
   signals?: Signal[];
 };
 
+type PipelineFinalizationContext = {
+  /**
+   * OCR đã được che dữ liệu nhạy cảm và giới hạn độ dài.
+   * Chỉ tồn tại trong RAM của request.
+   */
+  ocrText?: string;
+
+  /**
+   * Ảnh gốc dành cho Image Forensics.
+   * Không đưa vào AI, không lưu database.
+   */
+  originalImage?: {
+    bytes: Uint8Array;
+    mediaType: ImgType;
+  };
+};
+
 export async function runPipeline(p: {
   kind: "text" | "url" | "bill" | "account";
   text?: string;
   image?: ImageInput;
+  originalImage?: {
+    bytes: Uint8Array;
+    mediaType: ImgType;
+  };
   signals: Signal[];
   userId?: string | null;
 
@@ -27,17 +49,18 @@ export async function runPipeline(p: {
    * Cho phép từng API hoàn thiện kết quả sau AI/fallback
    * nhưng trước khi lưu thống kê.
    *
-   * API bill sử dụng để áp dụng bill rules.
-   * Các API khác không cần truyền thuộc tính này.
+   * Hỗ trợ cả callback đồng bộ và bất đồng bộ.
    */
   finalizeResult?: (
     result: Analysis,
-  ) => PipelineFinalization;
+    context: PipelineFinalizationContext,
+  ) => PipelineFinalization | Promise<PipelineFinalization>;
 }): Promise<{ result: Analysis; aiFailed: boolean }> {
   let result: Analysis;
   let aiFailed = false;
 
   let signalsForPersistence: Signal[] = p.signals;
+  let safeOcrText: string | undefined;
 
   let failureStage: "OCR" | "AI" = p.image
     ? "OCR"
@@ -55,7 +78,7 @@ export async function runPipeline(p: {
         p.image.base64,
       );
 
-      const safeOcrText = maskSensitive(extractedText)
+      safeOcrText = maskSensitive(extractedText)
         .slice(0, OCR_MAX_CHARS)
         .trim();
 
@@ -104,10 +127,13 @@ export async function runPipeline(p: {
   /**
    * Hoàn thiện kết quả sau cả AI thành công và fallback.
    *
-   * Quan trọng: bước này diễn ra TRƯỚC saveScan().
+   * Luôn chờ callback hoàn tất trước khi lưu database.
    */
   if (p.finalizeResult) {
-    const finalized = p.finalizeResult(result);
+    const finalized = await p.finalizeResult(result, {
+      ocrText: safeOcrText,
+      originalImage: p.originalImage,
+    });
 
     result = finalized.result;
 

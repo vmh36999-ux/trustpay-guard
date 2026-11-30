@@ -114,14 +114,28 @@ export function useAnalyze<T extends object = object>(
       setData(null);
 
       try {
-        const response = await fetch(endpoint, {
+        const requestOptions: RequestInit = {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
           signal: currentController.signal,
-        });
+        };
+
+        if (
+          typeof FormData !== "undefined" &&
+          body instanceof FormData
+        ) {
+          // Trình duyệt tự thiết lập multipart boundary.
+          // Không tự đặt Content-Type cho FormData.
+          requestOptions.body = body;
+        } else {
+          // Giữ nguyên cách gửi JSON cho những API khác.
+          requestOptions.headers = {
+            "Content-Type": "application/json",
+          };
+
+          requestOptions.body = JSON.stringify(body);
+        }
+
+        const response = await fetch(endpoint, requestOptions);
 
         // Một số lỗi server trả HTML thay vì JSON.
         // Không để res.json() làm hỏng giao diện.
