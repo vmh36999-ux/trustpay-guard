@@ -8,6 +8,13 @@ export type WebsiteFetchInfo = {
   contentType: string | null;
   title: string | null;
   redirects: number;
+  trustStatus: "verified_official" | "official_domain_http" | "official_domain_unavailable" | "redirected_elsewhere" | "unverified";
+  trustMessage: string;
+  brandName: string | null;
+  officialDomain: string | null;
+  isOfficialDomain: boolean;
+  secureConnection: boolean;
+  verifiedOfficial: boolean;
 };
 
 function statusMessage(status: WebsiteFetchInfo["status"]): string {
@@ -27,6 +34,12 @@ export default function WebsiteFetchNotice({
   websiteFetch: WebsiteFetchInfo;
 }): ReactNode {
   const fetched = websiteFetch.status === "fetched";
+  const verified = websiteFetch.trustStatus === "verified_official";
+  const trustTone = verified
+    ? "alert alert-success"
+    : websiteFetch.trustStatus === "redirected_elsewhere"
+      ? "alert alert-danger"
+      : "alert alert-warning";
 
   return (
     <section className="card space-y-2" aria-labelledby="website-fetch-title">
@@ -34,6 +47,17 @@ export default function WebsiteFetchNotice({
       <p className={fetched ? "alert alert-success" : "alert alert-warning"}>
         {statusMessage(websiteFetch.status)}
       </p>
+      <div className={trustTone}>
+        <p className="font-semibold">
+          {verified ? "Tên miền chính thức đã được xác minh" : "Trạng thái xác minh tên miền"}
+        </p>
+        <p className="text-sm">{websiteFetch.trustMessage}</p>
+        {verified && (
+          <p className="mt-1 text-xs">
+            Xác minh này áp dụng cho tên miền và kết nối HTTPS, không chứng minh mọi bài đăng, tin nhắn hoặc liên kết bên trong website đều an toàn.
+          </p>
+        )}
+      </div>
       {websiteFetch.title && (
         <p className="text-sm"><span className="font-semibold">Tiêu đề:</span> {websiteFetch.title}</p>
       )}
