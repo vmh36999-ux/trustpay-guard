@@ -74,28 +74,34 @@ export function detectGamblingSignals(input: string): GamblingDetection {
  * Applies the deterministic gambling signal after the AI/pipeline decision.
  * It never downgrades an existing dangerous result.
  */
+const LEGALITY_NOTICE =
+  "Không thể xác nhận tính hợp pháp của hoạt động đặt cược chỉ từ nội dung website. Hãy tránh nạp tiền và kiểm tra giấy phép qua cơ quan có thẩm quyền.";
+
+const MAX_REASONS = 5;
+const MAX_EVIDENCE = 10;
+
+function unique(items: string[]): string[] {
+  return [...new Set(items)];
+}
+
 export function applyGamblingRiskDecision<
-  T extends { risk: string; reasons?: string[]; signals?: string[] }
+  T extends {
+    risk_level: "safe" | "suspicious" | "dangerous";
+    reasons: string[];
+    evidence_used: string[];
+  },
 >(analysis: T, detection: GamblingDetection): T {
   if (detection.risk === "none" || detection.signals.length === 0) return analysis;
 
-  const risk =
-    analysis.risk === "dangerous" || detection.risk === "dangerous"
+  const risk_level: T["risk_level"] =
+    analysis.risk_level === "dangerous" || detection.risk === "dangerous"
       ? "dangerous"
-      : analysis.risk === "suspicious"
-        ? "suspicious"
-        : "suspicious";
+      : "suspicious";
 
-  const reasons = [
-    ...(analysis.reasons ?? []),
-    ...detection.signals,
-    "Không thể xác nhận tính hợp pháp của hoạt động đặt cược chỉ từ nội dung website. Hãy tránh nạp tiền và kiểm tra giấy phép qua cơ quan có thẩm quyền.",
-  ].filter((item, index, all) => all.indexOf(item) === index);
+  // Gambling evidence goes first so it survives the schema's reasons limit.
+  const gamblingReasons = unique([...detection.signals, LEGALITY_NOTICE]).slice(0, MAX_REASONS);
+  const reasons = unique([...gamblingReasons, ...analysis.reasons]).slice(0, MAX_REASONS);
+  const evidence_used = unique([...detection.signals, ...analysis.evidence_used]).slice(0, MAX_EVIDENCE);
 
-  const signals = [
-    ...(analysis.signals ?? []),
-    ...detection.signals,
-  ].filter((item, index, all) => all.indexOf(item) === index);
-
-  return { ...analysis, risk, reasons, signals } as T;
+  return { ...analysis, risk_level, reasons, evidence_used };
 }

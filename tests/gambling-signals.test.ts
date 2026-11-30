@@ -45,26 +45,27 @@ describe("P13.2 gambling website signals", () => {
 
   it("preserves an existing dangerous result", () => {
     const result = applyGamblingRiskDecision(
-      { risk: "dangerous", reasons: ["Existing rule"], signals: [] },
+      { risk_level: "dangerous", reasons: ["Existing rule"], evidence_used: [] },
       { risk: "suspicious", signals: ["Có nội dung quảng bá trò chơi Tài Xỉu"] },
     );
-    expect(result.risk).toBe("dangerous");
+    expect(result.risk_level).toBe("dangerous");
     expect(result.reasons).toContain("Existing rule");
   });
 
   it("raises safe to dangerous when strong betting evidence exists", () => {
     const result = applyGamblingRiskDecision(
-      { risk: "safe", reasons: [], signals: [] },
+      { risk_level: "safe", reasons: ["Safe"], evidence_used: [] },
       detectGamblingSignals("Tài Xỉu Online nạp tiền rút tiền kiếm tiền"),
     );
-    expect(result.risk).toBe("dangerous");
+    expect(result.risk_level).toBe("dangerous");
+    expect(result.reasons.length).toBeLessThanOrEqual(5);
   });
 
   it("raises safe to suspicious when only gambling activity is detected", () => {
     const result = applyGamblingRiskDecision(
-      { risk: "safe", reasons: [], signals: [] },
+      { risk_level: "safe", reasons: ["Safe"], evidence_used: [] },
       detectGamblingSignals("Trang giới thiệu trò chơi Tài Xỉu"),
     );
-    expect(result.risk).toBe("suspicious");
+    expect(result.risk_level).toBe("suspicious");
   });
 });
