@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ResultCard from "@/components/ResultCard";
+import WebsiteFetchNotice, { type WebsiteFetchInfo } from "@/components/WebsiteFetchNotice";
 import ImageUpload from "@/components/ImageUpload";
 import ResultSkeleton from "@/components/ResultSkeleton";
 import ErrorPanel from "@/components/ErrorPanel";
@@ -10,6 +11,8 @@ import { useAnalyze } from "@/lib/useAnalyze";
 import { useElapsed } from "@/lib/useElapsed";
 import { stageMessage } from "@/lib/errors";
 import demoData from "@/samples/messages.json";
+
+type ScanExtra = { websiteFetch?: WebsiteFetchInfo | null };
 
 const MAX_CHARS = 4000;
 
@@ -20,7 +23,7 @@ export default function ScanPage() {
   const [imgError, setImgError] = useState<string | null>(null);
 
   const { loading, errorInfo, data, run, retry, cancel, reset } =
-    useAnalyze("/api/scan");
+    useAnalyze<ScanExtra>("/api/scan");
   const elapsed = useElapsed(loading);
 
   useEffect(() => {
@@ -64,7 +67,7 @@ export default function ScanPage() {
       <PageHeader
         eyebrow="KIỂM TRA NỘI DUNG"
         title="Tin nhắn hoặc đường link đáng ngờ"
-        description="Dán nội dung bạn nhận được hoặc tải ảnh chụp màn hình. Hệ thống sẽ phân tích dấu hiệu rủi ro và gợi ý bước tiếp theo."
+        description="Dán nội dung bạn nhận được hoặc tải ảnh chụp màn hình. Nếu có đường link, hệ thống sẽ thử đọc HTML tĩnh của link đầu tiên trong giới hạn an toàn."
       />
 
       <section className="card space-y-5" aria-labelledby="scan-input-title">
@@ -148,6 +151,7 @@ export default function ScanPage() {
       <section id="scan-result" className="mt-6 scroll-mt-6 space-y-4" aria-label="Kết quả kiểm tra">
         {loading && <ResultSkeleton message={stageMessage(elapsed)} onCancel={elapsed >= 12000 ? cancel : undefined} />}
         {!loading && errorInfo && <ErrorPanel error={errorInfo} onRetry={retry} />}
+        {!loading && data?.websiteFetch && <WebsiteFetchNotice websiteFetch={data.websiteFetch} />}
         {!loading && data && <ResultCard r={data.result} aiFailed={data.aiFailed} />}
       </section>
     </div>

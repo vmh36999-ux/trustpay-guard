@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
     maybeSingle: vi.fn(),
     runPipeline: vi.fn(),
     urlSignals: vi.fn(),
+    fetchWebsite: vi.fn(),
+    websiteContentSignals: vi.fn(),
 
     query: {
         select: vi.fn(),
@@ -42,6 +44,14 @@ vi.mock("@/lib/pipeline", () => ({
 
 vi.mock("@/lib/rules/url", () => ({
     urlSignals: mocks.urlSignals,
+}));
+
+vi.mock("@/lib/url/website-fetcher", () => ({
+    fetchWebsite: mocks.fetchWebsite,
+}));
+
+vi.mock("@/lib/url/website-signals", () => ({
+    websiteContentSignals: mocks.websiteContentSignals,
 }));
 
 import { POST } from "@/app/api/lookup/route";
@@ -115,6 +125,20 @@ beforeEach(() => {
     });
 
     mocks.urlSignals.mockResolvedValue([]);
+    mocks.fetchWebsite.mockResolvedValue({
+        status: "fetched",
+        host: "example-test.invalid",
+        finalHost: "example-test.invalid",
+        httpStatus: 200,
+        contentType: "text/html",
+        title: "Trang demo",
+        description: null,
+        text: "Nội dung trang demo",
+        forms: [],
+        redirects: 0,
+        errorCode: null,
+    });
+    mocks.websiteContentSignals.mockReturnValue([]);
 
     mocks.runPipeline.mockResolvedValue({
         result: {
@@ -368,9 +392,19 @@ describe("POST /api/lookup", () => {
         expect(mocks.urlSignals).toHaveBeenCalledWith(
             "https://example-test.invalid",
         );
+        expect(mocks.fetchWebsite).toHaveBeenCalledWith(
+            "https://example-test.invalid",
+        );
+        expect(body.websiteFetch).toMatchObject({
+            status: "fetched",
+            host: "example-test.invalid",
+            title: "Trang demo",
+        });
 
         expect(mocks.runPipeline).toHaveBeenCalledWith(
             expect.objectContaining({
+                kind: "url",
+                text: expect.stringContaining("Nội dung trang demo"),
                 signals: expect.arrayContaining([
                     expect.objectContaining({
                         text: "Tên miền giả mạo thương hiệu",

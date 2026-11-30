@@ -2,13 +2,25 @@
 
 import { useState } from "react";
 import ResultCard from "@/components/ResultCard";
+import WebsiteFetchNotice from "@/components/WebsiteFetchNotice";
 import PageHeader from "@/components/PageHeader";
 import { useAnalyze } from "@/lib/useAnalyze";
 import { authHeader } from "@/lib/supabase/browser";
 
+type WebsiteFetchInfo = {
+  status: "fetched" | "not_html" | "blocked" | "unavailable" | "too_large" | "http_error";
+  host: string | null;
+  finalHost: string | null;
+  httpStatus: number | null;
+  contentType: string | null;
+  title: string | null;
+  redirects: number;
+};
+
 type Extra = {
   reporters: number;
   lastReported: string | null;
+  websiteFetch?: WebsiteFetchInfo | null;
 };
 
 export default function LookupPage() {
@@ -71,7 +83,7 @@ export default function LookupPage() {
       <PageHeader
         eyebrow="DỮ LIỆU CỘNG ĐỒNG"
         title="Tra cứu thông tin đáng ngờ"
-        description="Kiểm tra số tài khoản, số điện thoại hoặc đường link đã có báo cáo trong dữ liệu cộng đồng."
+        description="Kiểm tra số tài khoản, số điện thoại hoặc đường link. Với đường link, hệ thống còn thử đọc HTML tĩnh trong giới hạn an toàn."
       />
 
       <section className="card space-y-4" aria-labelledby="lookup-form-title">
@@ -111,6 +123,9 @@ export default function LookupPage() {
             onChange={(e) => { reset(); setValue(e.target.value); setMsg(null); setMsgType(null); }}
           />
           <p className="helper-text">Chỉ nhập thông tin cần thiết. Không nhập OTP, mật khẩu hoặc thông tin đăng nhập.</p>
+          {type === "url" && (
+            <p className="helper-text">Hệ thống chỉ đọc HTML tĩnh; không chạy JavaScript, không đăng nhập và không gửi biểu mẫu.</p>
+          )}
         </div>
 
         <button type="button" className="btn-primary w-full" disabled={loading || value.trim().length < 3} onClick={lookup}>
@@ -130,6 +145,8 @@ export default function LookupPage() {
               <p className="text-sm text-slate-600">Báo cáo gần nhất: {lastReportedLabel}</p>
             ) : null}
           </section>
+
+          {data.websiteFetch && <WebsiteFetchNotice websiteFetch={data.websiteFetch} />}
 
           <ResultCard r={data.result} aiFailed={data.aiFailed} />
 

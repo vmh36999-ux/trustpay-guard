@@ -1,4 +1,4 @@
-﻿import {
+import {
   beforeEach,
   afterEach,
   describe,
@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   clientKey: vi.fn(),
   runPipeline: vi.fn(),
   urlSignals: vi.fn(),
+  fetchWebsite: vi.fn(),
+  websiteContentSignals: vi.fn(),
 }));
 
 vi.mock("@/lib/ratelimit", () => ({
@@ -26,6 +28,14 @@ vi.mock("@/lib/pipeline", () => ({
 
 vi.mock("@/lib/rules/url", () => ({
   urlSignals: mocks.urlSignals,
+}));
+
+vi.mock("@/lib/url/website-fetcher", () => ({
+  fetchWebsite: mocks.fetchWebsite,
+}));
+
+vi.mock("@/lib/url/website-signals", () => ({
+  websiteContentSignals: mocks.websiteContentSignals,
 }));
 
 import { POST } from "@/app/api/scan/route";
@@ -70,6 +80,20 @@ beforeEach(() => {
   });
 
   mocks.urlSignals.mockResolvedValue([]);
+  mocks.fetchWebsite.mockResolvedValue({
+    status: "fetched",
+    host: "sample-page.test",
+    finalHost: "sample-page.test",
+    httpStatus: 200,
+    contentType: "text/html",
+    title: "Trang kiểm thử",
+    description: null,
+    text: "Nội dung website kiểm thử",
+    forms: [],
+    redirects: 0,
+    errorCode: null,
+  });
+  mocks.websiteContentSignals.mockReturnValue([]);
 
   mocks.runPipeline.mockResolvedValue({
     result: makeAnalysis(),
@@ -293,5 +317,40 @@ describe("POST /api/scan", () => {
     expect(response.status).toBe(500);
     expect(body.code).toBe("SERVER");
     expect(mocks.runPipeline).toHaveBeenCalledTimes(1);
+  });
+
+  it("API-12: tải HTML của URL đầu tiên và gửi nội dung cho AI theo kind=url", async () => {
+    mocks.websiteContentSignals.mockReturnValueOnce([
+      { text: "Website có form mật khẩu trên domain chưa xác minh", level: "suspicious" },
+    ]);
+
+    const response = await POST(
+      makeRequest(
+        JSON.stringify({
+          text: "Vui lòng kiểm tra https://sample-page.test/login",
+        }),
+      ),
+    );
+
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.fetchWebsite).toHaveBeenCalledWith("https://sample-page.test/login");
+    expect(body.websiteFetch).toMatchObject({
+      status: "fetched",
+      host: "sample-page.test",
+      title: "Trang kiểm thử",
+    });
+    expect(mocks.runPipeline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "url",
+        text: expect.stringContaining("Nội dung website kiểm thử"),
+        signals: expect.arrayContaining([
+          expect.objectContaining({
+            text: "Website có form mật khẩu trên domain chưa xác minh",
+          }),
+        ]),
+      }),
+    );
   });
 });
