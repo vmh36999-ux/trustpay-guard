@@ -1,3 +1,4 @@
+import { applyGamblingRiskDecision, detectGamblingSignals } from "@/lib/url/gambling-signals";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -223,10 +224,13 @@ export async function POST(req: Request) {
       image,
       signals,
       finalizeResult: websiteTrust
-        ? (analysis) => ({
-            result: applyWebsiteTrustDecision(analysis, websiteTrust, signals),
-          })
-        : undefined,
+      ? (analysis) => ({
+          result: applyGamblingRiskDecision(
+            applyWebsiteTrustDecision(analysis, websiteTrust!, signals),
+            detectGamblingSignals(JSON.stringify(website ?? {})),
+          ),
+        })
+      : undefined,
     });
 
     const finishedAt = performance.now();
