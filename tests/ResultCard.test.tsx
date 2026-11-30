@@ -328,8 +328,7 @@ describe("ResultCard", () => {
     ).toHaveLength(2);
 
     expect(
-      screen.getByText(/không chứng minh/),
-    ).toBeTruthy();
+      screen.getByText(/Ảnh bill không chứng minh tiền đã vào tài khoản/)).toBeTruthy();
   });
 
   it("hiển thị hướng dẫn khi bill không có dữ liệu extracted", () => {
