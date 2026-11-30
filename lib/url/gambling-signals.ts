@@ -75,16 +75,16 @@ export function detectGamblingSignals(input: string): GamblingDetection {
  * It never downgrades an existing dangerous result.
  */
 export function applyGamblingRiskDecision<
-  T extends { risk: string; reasons?: string[]; signals?: string[] }
+  T extends { risk_level: string; reasons?: string[]; signals?: string[] }
 >(analysis: T, detection: GamblingDetection): T {
   if (detection.risk === "none" || detection.signals.length === 0) return analysis;
 
-  const risk =
-    analysis.risk === "dangerous" || detection.risk === "dangerous"
+  // AnalysisSchema va giao dien ResultCard su dung risk_level, khong phai risk.
+  // Khong tao them truong risk de tranh hai ket qua mau thuan trong API response.
+  const riskLevel =
+    analysis.risk_level === "dangerous" || detection.risk === "dangerous"
       ? "dangerous"
-      : analysis.risk === "suspicious"
-        ? "suspicious"
-        : "suspicious";
+      : "suspicious";
 
   const reasons = [
     ...(analysis.reasons ?? []),
@@ -97,5 +97,5 @@ export function applyGamblingRiskDecision<
     ...detection.signals,
   ].filter((item, index, all) => all.indexOf(item) === index);
 
-  return { ...analysis, risk, reasons, signals } as T;
+  return { ...analysis, risk_level: riskLevel, reasons, signals } as T;
 }
