@@ -38,7 +38,8 @@ function getEmbeddingModel(): string {
 }
 
 export async function embedText(
-    input: string
+    input: string,
+    timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<number[]> {
     const text = input.trim().slice(0, MAX_INPUT_LENGTH);
 
@@ -46,11 +47,16 @@ export async function embedText(
         throw new Error("RAG_EMBED_EMPTY_INPUT");
     }
 
+    const effectiveTimeoutMs = Math.max(
+        1,
+        Math.min(REQUEST_TIMEOUT_MS, timeoutMs),
+    );
+
     const controller = new AbortController();
 
     const timeout = setTimeout(
         () => controller.abort(),
-        REQUEST_TIMEOUT_MS
+        effectiveTimeoutMs,
     );
 
     try {
@@ -67,12 +73,12 @@ export async function embedText(
                 }),
                 signal: controller.signal,
                 cache: "no-store",
-            }
+            },
         );
 
         if (!response.ok) {
             throw new Error(
-                `RAG_EMBED_HTTP_${response.status}`
+                `RAG_EMBED_HTTP_${response.status}`,
             );
         }
 
@@ -87,7 +93,7 @@ export async function embedText(
             !embedding.every(
                 (value) =>
                     typeof value === "number" &&
-                    Number.isFinite(value)
+                    Number.isFinite(value),
             )
         ) {
             throw new Error("RAG_EMBED_INVALID_VECTOR");
@@ -107,12 +113,19 @@ export async function embedText(
         clearTimeout(timeout);
     }
 }
-// Add to the end of lib/rag/embeddings.ts
 
-export function embedQuery(input: string): Promise<number[]> {
-    return embedText(`search_query: ${input}`);
+export function embedQuery(
+    input: string,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<number[]> {
+    return embedText(
+        `search_query: ${input}`,
+        timeoutMs,
+    );
 }
 
-export function embedDocument(input: string): Promise<number[]> {
+export function embedDocument(
+    input: string,
+): Promise<number[]> {
     return embedText(`search_document: ${input}`);
 }

@@ -1,20 +1,26 @@
 
 // lib/rag/retrieve.ts
 
+import "server-only";
+
 import { embedQuery } from "./embeddings";
+import { routeRagCategory } from "./routing";
+
 import type {
     RagCategory,
     RagTrustLevel,
     RetrievedKnowledge,
     RetrieveKnowledgeOptions,
 } from "./types";
-import "server-only";
-import { routeRagCategory } from "./routing";
+
 const DEFAULT_THRESHOLD = 0.62;
 const DEFAULT_MATCH_COUNT = 4;
 const MAX_QUERY_LENGTH = 6_000;
 
-// Timeout riêng cho truy vấn Supabase.
+// Timeout tối đa cho embedding Ollama.
+const EMBEDDING_TIMEOUT_MS = 8_000;
+
+// Timeout tối đa cho truy vấn Supabase.
 const REQUEST_TIMEOUT_MS = 7_000;
 
 // Tổng ngân sách thời gian cho toàn bộ quá trình RAG.
@@ -63,7 +69,7 @@ function getThreshold(): number {
 function getMatchCount(): number {
     const value = Number.parseInt(
         process.env.RAG_MATCH_COUNT ?? "",
-        10
+        10,
     );
 
     if (!Number.isFinite(value)) {
@@ -74,7 +80,7 @@ function getMatchCount(): number {
 }
 
 function getRetrievedKnowledge(
-    row: unknown
+    row: unknown,
 ): RetrievedKnowledge | null {
     if (typeof row !== "object" || row === null) {
         return null;
@@ -117,9 +123,9 @@ function getRetrievedKnowledge(
 }
 
 export async function retrieveKnowledge(
-    options: RetrieveKnowledgeOptions
+    options: RetrieveKnowledgeOptions,
 ): Promise<RetrievedKnowledge[]> {
-    // RAG chỉ được chạy khi chủ động bật trong environment.
+    // Chỉ chạy RAG khi chủ động bật trong environment.
     if (process.env.RAG_ENABLED?.toLowerCase() !== "true") {
         return [];
     }
@@ -132,7 +138,7 @@ export async function retrieveKnowledge(
         return [];
     }
 
-    // Route to a relevant KB category before calling Ollama.
+    // Xác định category trước khi gọi Ollama.
     const category = routeRagCategory(query, options.kind);
 
     if (!category) {
@@ -150,16 +156,30 @@ export async function retrieveKnowledge(
         console.warn("[RAG_RETRIEVAL_SKIPPED] SUPABASE_CONFIG_MISSING");
         return [];
     }
+
     let rpcTimeout: ReturnType<typeof setTimeout> | undefined;
 
     try {
-        // Bắt đầu tính deadline tổng trước khi gọi embedding.
+        // Deadline tổng bắt đầu trước khi gọi embedding.
         const deadlineAt = Date.now() + TOTAL_TIMEOUT_MS;
 
-        // 1. Convert query into a 768-dimensional vector.
-        const embedding = await embedQuery(query);
+        // 1. Tạo embedding trong giới hạn thời gian còn lại.
+        const embeddingTimeoutMs = Math.min(
+            EMBEDDING_TIMEOUT_MS,
+            deadlineAt - Date.now(),
+        );
 
-        // Tính thời gian còn lại sau khi embedding hoàn tất.
+        if (embeddingTimeoutMs <= 0) {
+            console.warn("[RAG_RETRIEVAL_SKIPPED] TOTAL_TIMEOUT");
+            return [];
+        }
+
+        const embedding = await embedQuery(
+            query,
+            embeddingTimeoutMs,
+        );
+
+        // 2. Tính ngân sách còn lại cho Supabase.
         const remainingMs = deadlineAt - Date.now();
 
         if (remainingMs <= 0) {
@@ -167,7 +187,6 @@ export async function retrieveKnowledge(
             return [];
         }
 
-        // 2. Chỉ dành thời gian còn lại cho truy vấn Supabase.
         const rpcTimeoutMs = Math.min(
             REQUEST_TIMEOUT_MS,
             remainingMs,
@@ -179,7 +198,8 @@ export async function retrieveKnowledge(
             () => rpcController.abort(),
             rpcTimeoutMs,
         );
-        // 3. Search published knowledge documents in Supabase.
+
+        // 3. Tìm tài liệu đã publish trong Supabase.
         const response = await fetch(
             `${supabaseUrl}/rest/v1/rpc/match_rag_documents`,
             {
@@ -197,12 +217,12 @@ export async function retrieveKnowledge(
                 }),
                 signal: rpcController.signal,
                 cache: "no-store",
-            }
+            },
         );
 
         if (!response.ok) {
             console.warn(
-                `[RAG_RETRIEVAL_SKIPPED] SUPABASE_HTTP_${response.status}`
+                `[RAG_RETRIEVAL_SKIPPED] SUPABASE_HTTP_${response.status}`,
             );
             return [];
         }
@@ -214,11 +234,11 @@ export async function retrieveKnowledge(
             return [];
         }
 
-        // 4. Validate data returned by the database.
+        // 4. Kiểm tra dữ liệu Supabase trả về.
         return rows
             .map(getRetrievedKnowledge)
             .filter(
-                (item): item is RetrievedKnowledge => item !== null
+                (item): item is RetrievedKnowledge => item !== null,
             )
             .slice(0, getMatchCount());
     } catch (error) {
@@ -233,8 +253,8 @@ export async function retrieveKnowledge(
 
         console.warn(`[RAG_RETRIEVAL_SKIPPED] ${code}`);
 
+        // RAG thất bại mềm: AI chính vẫn có thể tiếp tục.
         return [];
-
     } finally {
         if (rpcTimeout) {
             clearTimeout(rpcTimeout);

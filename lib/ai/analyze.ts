@@ -21,8 +21,8 @@ import {
   attachRagReferences,
 } from "../rag/context";
 
-const REQUEST_TIMEOUT_MS = 90_000;
-const DEADLINE_MS = 110_000;
+const REQUEST_TIMEOUT_MS = 210_000;
+const DEADLINE_MS = 230_000;
 const MIN_TIMEOUT_MS = 10_000;
 const MAX_ATTEMPTS = 2;
 const RETRY_BASE_DELAY_MS = 1_000;

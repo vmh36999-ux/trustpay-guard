@@ -1,4 +1,4 @@
-﻿import { applyGamblingRiskDecision, detectGamblingSignals } from "@/lib/url/gambling-signals";
+import { applyGamblingRiskDecision, detectGamblingSignals } from "@/lib/url/gambling-signals";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -20,7 +20,7 @@ import { sniffImageType } from "@/lib/image";
 import { runPipeline } from "@/lib/pipeline";
 
 export const runtime = "nodejs";
-export const maxDuration = 150;
+export const maxDuration = 300;
 
 const MAX_TEXT = 4000;
 const MAX_IMAGE_B64 = 4_000_000;
